@@ -134,7 +134,7 @@ class ToolchainBackend(private val root: File, graph: RuntimeGraph, private val 
                 ?.let { environment["ANDROID_HOME"] = it }
         }
         val arguments =
-            mutableListOf("build", "--module=$module", "--variant=$variant", "--build-dir=${buildRoot.path}")
+            mutableListOf("build", "--module=$module", "--variant=$variant", "--build-dir=build/toolchain-$fingerprint")
         if (loader) arguments += "--module=pack"
         toolchain(root, arguments, environment)
     }
@@ -179,7 +179,7 @@ fun toolchain(
 ): String {
     val command =
         if (System.getProperty("os.name").startsWith("Windows"))
-            listOf("cmd.exe", "/d", "/c", root.resolve("kotlin.bat").path)
+            listOf("cmd.exe", "/d", "/c", "kotlin.bat")
         else listOf("sh", root.resolve("kotlin").path)
     val builder = ProcessBuilder(command + arguments).directory(root).redirectErrorStream(true)
     builder.environment().putAll(environment)

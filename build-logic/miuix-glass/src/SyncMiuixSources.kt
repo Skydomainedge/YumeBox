@@ -47,16 +47,15 @@ fun syncMiuixGlassSources(@Input repositoryDir: Path, @Output sourceDir: Path) {
         )
     commonBridges.forEach { relative ->
         val file = output.resolve(relative)
+        val normalized = file.readText().replace("\r\n", "\n")
         val transformed =
             when (relative) {
                 "top/yukonga/miuix/kmp/utils/PagerNonTouchScroll.kt" ->
-                    file
-                        .readText()
-                        .replace(
-                            "internal expect fun CompositionLocalConsumerModifierNode.pagerScrollConfig(): PagerScrollConfig\n",
-                            "",
-                        )
-                else -> file.readText().replace(Regex("@Composable\\s+expect fun [^\\n]+\\n"), "")
+                    normalized.replace(
+                        "internal expect fun CompositionLocalConsumerModifierNode.pagerScrollConfig(): PagerScrollConfig\n",
+                        "",
+                    )
+                else -> normalized.replace(Regex("@Composable\\s+expect fun [^\\n]+\\n"), "")
             }
         file.writeText(transformed)
     }
@@ -75,7 +74,7 @@ fun syncMiuixGlassSources(@Input repositoryDir: Path, @Output sourceDir: Path) {
         }
 
     val popup = output.resolve("top/yukonga/miuix/kmp/glass/GlassTransformPopup.kt")
-    popup.writeText(adaptMiuixTransformPopup(popup.readText()))
+    popup.writeText(adaptMiuixTransformPopup(popup.readText().replace("\r\n", "\n")))
 }
 
 /** Android integration: spring overshoot must never produce a negative panel or corner. */

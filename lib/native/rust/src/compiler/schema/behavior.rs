@@ -39,7 +39,9 @@ pub fn field_behavior(schema: SchemaId, key: &str) -> Option<FieldBehavior> {
             "hosts" | "rule-providers" | "proxy-providers" | "sub-rules" => {
                 Some(FieldBehavior::Map)
             }
-            "proxies" | "proxy-groups" => Some(FieldBehavior::List(ListStyle::NamedObjects)),
+            "proxies" | "proxy-groups" | "listeners" => {
+                Some(FieldBehavior::List(ListStyle::NamedObjects))
+            }
             "rules" => Some(FieldBehavior::Rules),
             "dns" => Some(FieldBehavior::Object(SchemaId::Dns)),
             "external-controller-cors" => {

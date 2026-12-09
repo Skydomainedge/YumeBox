@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.content.Context
+import com.github.yumeyucca.yumebox.core.model.EbpfConfig
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.data.store.MMKVProvider
@@ -55,7 +56,7 @@ class SessionRuntimeSpecFactory(
         val profile = requireActiveProfile()
         val profileDir = context.importedDir.resolve(profile.uuid.toString())
         val disableAllUserOverrides = networkSettings.disableAllOverride.value
-        val skipModePatches = disableAllUserOverrides && runMode == RunMode.Tun
+        val skipModePatches = disableAllUserOverrides && (runMode == RunMode.Tun || runMode == RunMode.Ebpf)
         val skipRuntimePatches = skipModePatches || runMode == RunMode.Ebpf
         val userOverrides =
             if (disableAllUserOverrides) {
@@ -64,22 +65,19 @@ class SessionRuntimeSpecFactory(
                 compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString())
             }
         val tunConfig = if (!skipModePatches && runMode == RunMode.Tun) buildTunConfig() else null
+        val ebpfConfig = if (!skipModePatches && runMode == RunMode.Ebpf) buildEbpfConfig() else null
         // Mode/system fragments first; app global-ua always last so it beats subscription + user
         // overrides and survives disable-all (core provider refresh must use the same UA).
+        // For eBPF, the built-in listener fragment precedes user overrides so an explicit user
+        // override naming `ebpf-in` can replace it cleanly via named-listener deduplication.
         val modeOverrides =
             when {
                 tunConfig != null -> {
                     userOverrides + TunOverride.materialize(tunConfig, profileDir)
                 }
 
-                runMode == RunMode.Ebpf -> {
-                    userOverrides +
-                        listOfNotNull(
-                            EbpfOverride.materialize(
-                                EbpfOverride.Config(bypassCn = store.ebpfBypassCn),
-                                profileDir,
-                            ),
-                        )
+                ebpfConfig != null -> {
+                    listOf(EbpfOverride.materialize(ebpfConfig, profileDir)) + userOverrides
                 }
 
                 else -> {
@@ -102,7 +100,7 @@ class SessionRuntimeSpecFactory(
     }
 
     private fun buildTunConfig(): TunConfig {
-        val access = resolveTunAccessControl()
+        val access = resolveUidAccessControl(failClosedEmptyAcceptSelected = false)
         return TunConfig(
             ifName = networkSettings.tunIfName.value,
             mtu = networkSettings.tunMtu.value,
@@ -121,12 +119,34 @@ class SessionRuntimeSpecFactory(
         )
     }
 
+    private fun buildEbpfConfig(): EbpfConfig {
+        val access = resolveUidAccessControl(failClosedEmptyAcceptSelected = true)
+        return EbpfConfig(
+            enableShared = networkSettings.ebpfEnableShared.value,
+            sharedInterfaces = networkSettings.ebpfSharedInterfaces.value,
+            sharedExcludeSourceCidr = networkSettings.ebpfSharedExcludeSourceCidr.value,
+            sharedExcludeMacAddress = networkSettings.ebpfSharedExcludeMacAddress.value,
+            dnsMode = networkSettings.ebpfDnsMode.value,
+            enableIpv6 = networkSettings.ebpfEnableIpv6.value,
+            bypassPrivateAddress = networkSettings.ebpfBypassPrivateAddress.value,
+            bypassCn = store.ebpfBypassCn,
+            isolateTetheringAndAdb = networkSettings.ebpfIsolateTetheringAndAdb.value,
+            includeUid = access.includeUid,
+            excludeUid = access.excludeUid,
+            includeAndroidUser = access.includeAndroidUser,
+        )
+    }
+
     /**
-     * Maps the shared access-control setting onto Tun uid rules. The cmfa build stubs out mihomo's
-     * include/exclude-package, so a selected PACKAGE must be resolved to a UID here (include-uid / exclude-uid).
-     * All-apps modes fall back to include-android-user (+ the built-in system-uid exclusion in [TunConfig]).
+     * Maps the shared access-control setting onto numeric UID rules for root modes (Tun and eBPF).
+     * The cmfa build stubs out mihomo's include/exclude-package, so selected packages must be resolved
+     * to UIDs here (`include-uid` / `exclude-uid`).
+     *
+     * When [failClosedEmptyAcceptSelected] is true (eBPF), an empty `AcceptSelected` list pins
+     * `include-uid` to our own UID instead of omitting it, because mihomo-ebpf treats an omitted
+     * `include-uid` as "intercept all UIDs".
      */
-    private fun resolveTunAccessControl(): TunAccessControl {
+    private fun resolveUidAccessControl(failClosedEmptyAcceptSelected: Boolean): UidAccessControl {
         val self = context.applicationInfo.uid
         val selectedPackages =
             store.accessControlPackages
@@ -143,20 +163,22 @@ class SessionRuntimeSpecFactory(
         val allUsers = resolveIncludeAndroidUsers()
         return when (store.accessControlMode) {
             AccessControlMode.AcceptAll -> {
-                TunAccessControl(includeAndroidUser = allUsers)
+                UidAccessControl(includeAndroidUser = allUsers)
             }
 
             AccessControlMode.AcceptSelected -> {
-                TunAccessControl(includeUid = selectedUid)
+                val include =
+                    if (failClosedEmptyAcceptSelected && selectedUid.isEmpty()) listOf(self) else selectedUid
+                UidAccessControl(includeUid = include)
             }
 
             AccessControlMode.RejectSelected -> {
-                TunAccessControl(excludeUid = selectedUid, includeAndroidUser = allUsers)
+                UidAccessControl(excludeUid = selectedUid, includeAndroidUser = allUsers)
             }
 
-            // Whitelist only ourselves ⇒ no other app is ever routed into the tun.
+            // Whitelist only ourselves ⇒ no other app is ever routed into the tunnel/eBPF inbound.
             AccessControlMode.RejectAll -> {
-                TunAccessControl(includeUid = listOf(self))
+                UidAccessControl(includeUid = listOf(self))
             }
         }
     }
@@ -183,7 +205,7 @@ class SessionRuntimeSpecFactory(
                 ?.uid
         }.getOrNull()
 
-    private data class TunAccessControl(
+    private data class UidAccessControl(
         val includeUid: List<Int> = emptyList(),
         val excludeUid: List<Int> = emptyList(),
         val includeAndroidUser: List<Int> = emptyList(),

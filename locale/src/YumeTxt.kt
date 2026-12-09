@@ -6554,6 +6554,259 @@ public object YumeTxt {
                     )
         }
 
+        public object EbpfOptions {
+            public val Title: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Title
+
+            @androidx.compose.runtime.Composable
+            public fun Title(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Title
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Title,
+                        *args,
+                    )
+
+            public val LocalSectionTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionTitle
+
+            @androidx.compose.runtime.Composable
+            public fun LocalSectionTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionTitle,
+                        *args,
+                    )
+
+            public val LocalSectionSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionSummary
+
+            @androidx.compose.runtime.Composable
+            public fun LocalSectionSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.LocalSectionSummary,
+                        *args,
+                    )
+
+            public val IsolateTetheringAndAdbTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle
+
+            @androidx.compose.runtime.Composable
+            public fun IsolateTetheringAndAdbTitle(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle,
+                        *args,
+                    )
+
+            public val BypassPrivateAddressTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassPrivateAddressTitle
+
+            @androidx.compose.runtime.Composable
+            public fun BypassPrivateAddressTitle(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassPrivateAddressTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassPrivateAddressTitle,
+                        *args,
+                    )
+
+            public val BypassCnTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassCnTitle
+
+            @androidx.compose.runtime.Composable
+            public fun BypassCnTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassCnTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassCnTitle,
+                        *args,
+                    )
+
+            public val Ipv6Title: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Ipv6Title
+
+            @androidx.compose.runtime.Composable
+            public fun Ipv6Title(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Ipv6Title
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.Ipv6Title,
+                        *args,
+                    )
+
+            public val DnsSectionTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionTitle
+
+            @androidx.compose.runtime.Composable
+            public fun DnsSectionTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionTitle,
+                        *args,
+                    )
+
+            public val DnsSectionSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionSummary
+
+            @androidx.compose.runtime.Composable
+            public fun DnsSectionSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionSummary,
+                        *args,
+                    )
+
+            public val DnsModeTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsModeTitle
+
+            @androidx.compose.runtime.Composable
+            public fun DnsModeTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsModeTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsModeTitle,
+                        *args,
+                    )
+
+            public val DnsRespectPolicy: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsRespectPolicy
+
+            @androidx.compose.runtime.Composable
+            public fun DnsRespectPolicy(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsRespectPolicy
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsRespectPolicy,
+                        *args,
+                    )
+
+            public val DnsHijack: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijack
+
+            @androidx.compose.runtime.Composable
+            public fun DnsHijack(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijack
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijack,
+                        *args,
+                    )
+
+            public val DnsOff: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsOff
+
+            @androidx.compose.runtime.Composable
+            public fun DnsOff(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsOff
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsOff,
+                        *args,
+                    )
+
+            public val SharedSectionTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionTitle
+
+            @androidx.compose.runtime.Composable
+            public fun SharedSectionTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionTitle,
+                        *args,
+                    )
+
+            public val SharedSectionSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionSummary
+
+            @androidx.compose.runtime.Composable
+            public fun SharedSectionSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedSectionSummary,
+                        *args,
+                    )
+
+            public val EnableSharedTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.EnableSharedTitle
+
+            @androidx.compose.runtime.Composable
+            public fun EnableSharedTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.EnableSharedTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.EnableSharedTitle,
+                        *args,
+                    )
+
+            public val SharedInterfacesTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedInterfacesTitle
+
+            @androidx.compose.runtime.Composable
+            public fun SharedInterfacesTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedInterfacesTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedInterfacesTitle,
+                        *args,
+                    )
+
+            public val SharedExcludeSourceCidrTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeSourceCidrTitle
+
+            @androidx.compose.runtime.Composable
+            public fun SharedExcludeSourceCidrTitle(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeSourceCidrTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeSourceCidrTitle,
+                        *args,
+                    )
+
+            public val SharedExcludeMacAddressTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle
+
+            @androidx.compose.runtime.Composable
+            public fun SharedExcludeMacAddressTitle(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle,
+                        *args,
+                    )
+        }
+
         public object Kernel {
             public val ActiveTitle: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.Kernel.ActiveTitle

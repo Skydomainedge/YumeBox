@@ -152,13 +152,12 @@ private fun AdvancedOptionsSection(
     AppCard {
         PreferenceArrowItem(
             title = YumeTxt.NetworkSettings.Section.VpnOptions,
-            enabled = runMode != RunMode.Ebpf,
             // Each mode's service config lives behind its own page.
             onClick = {
                 when (runMode) {
                     RunMode.VpnService -> navigator.push(Route.VpnServiceOptions)
                     RunMode.Tun -> navigator.push(Route.TunServiceOptions)
-                    RunMode.Ebpf -> Unit
+                    RunMode.Ebpf -> navigator.push(Route.EbpfServiceOptions)
                 }
             },
         )

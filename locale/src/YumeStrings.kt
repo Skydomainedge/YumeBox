@@ -920,6 +920,28 @@ public data class YumeStrings_NetworkSettings_TunOptions(
     public val Ipv6Title: String,
 )
 
+public data class YumeStrings_NetworkSettings_EbpfOptions(
+    public val Title: String,
+    public val LocalSectionTitle: String,
+    public val LocalSectionSummary: String,
+    public val IsolateTetheringAndAdbTitle: String,
+    public val BypassPrivateAddressTitle: String,
+    public val BypassCnTitle: String,
+    public val Ipv6Title: String,
+    public val DnsSectionTitle: String,
+    public val DnsSectionSummary: String,
+    public val DnsModeTitle: String,
+    public val DnsRespectPolicy: String,
+    public val DnsHijack: String,
+    public val DnsOff: String,
+    public val SharedSectionTitle: String,
+    public val SharedSectionSummary: String,
+    public val EnableSharedTitle: String,
+    public val SharedInterfacesTitle: String,
+    public val SharedExcludeSourceCidrTitle: String,
+    public val SharedExcludeMacAddressTitle: String,
+)
+
 public data class YumeStrings_NetworkSettings_Kernel(
     public val ActiveTitle: String,
     public val SectionSummary: String,
@@ -993,6 +1015,7 @@ public data class YumeStrings_NetworkSettings(
     public val RunMode: YumeStrings_NetworkSettings_RunMode,
     public val VpnOptions: YumeStrings_NetworkSettings_VpnOptions,
     public val TunOptions: YumeStrings_NetworkSettings_TunOptions,
+    public val EbpfOptions: YumeStrings_NetworkSettings_EbpfOptions,
     public val Kernel: YumeStrings_NetworkSettings_Kernel,
     public val ProxyOptions: YumeStrings_NetworkSettings_ProxyOptions,
     public val WifiAutomation: YumeStrings_NetworkSettings_WifiAutomation,

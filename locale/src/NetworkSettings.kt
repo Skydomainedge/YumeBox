@@ -66,6 +66,28 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 DnsFakeIp = "FakeIP",
                 Ipv6Title = "启用 IPv6",
             ),
+        EbpfOptions =
+            YumeStrings_NetworkSettings_EbpfOptions(
+                Title = "eBPF 配置",
+                LocalSectionTitle = "本机隔离与路由",
+                LocalSectionSummary = "默认仅接管本机 cgroup，并排除热共享/USB DNS (UID 1052) 与 ADB (UID 2000)，防止 FakeIP 泄漏至下联设备",
+                IsolateTetheringAndAdbTitle = "隔离热共享/USB DNS 与 ADB",
+                BypassPrivateAddressTitle = "绕过私有网络",
+                BypassCnTitle = "国内 IP 内核直连",
+                Ipv6Title = "启用 IPv6",
+                DnsSectionTitle = "DNS 策略",
+                DnsSectionSummary = "遵循策略会先执行 UID 排除再劫持 53 端口；全局劫持会忽略 UID 排除",
+                DnsModeTitle = "DNS 模式",
+                DnsRespectPolicy = "遵循策略",
+                DnsHijack = "全局劫持",
+                DnsOff = "关闭",
+                SharedSectionTitle = "下联共享转发",
+                SharedSectionSummary = "仅在需要手机透明代理热点/USB 下联设备时开启；已自带代理的电脑请加入来源排除避免双重代理",
+                EnableSharedTitle = "接管热点/USB 下联流量",
+                SharedInterfacesTitle = "下联网卡",
+                SharedExcludeSourceCidrTitle = "排除来源网段 (CIDR)",
+                SharedExcludeMacAddressTitle = "排除来源 MAC",
+            ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "当前内核",
@@ -200,6 +222,28 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 DnsRedirHost = "RedirHost",
                 DnsFakeIp = "FakeIP",
                 Ipv6Title = "啟用 IPv6",
+            ),
+        EbpfOptions =
+            YumeStrings_NetworkSettings_EbpfOptions(
+                Title = "eBPF 設定",
+                LocalSectionTitle = "本機隔離與路由",
+                LocalSectionSummary = "預設僅接管本機 cgroup，並排除熱點/USB DNS (UID 1052) 與 ADB (UID 2000)，防止 FakeIP 洩漏至下聯裝置",
+                IsolateTetheringAndAdbTitle = "隔離熱點/USB DNS 與 ADB",
+                BypassPrivateAddressTitle = "略過私人網路",
+                BypassCnTitle = "中國大陸 IP 核心直連",
+                Ipv6Title = "啟用 IPv6",
+                DnsSectionTitle = "DNS 策略",
+                DnsSectionSummary = "遵循策略會先套用 UID 排除再劫持 53 連接埠；全域劫持會忽略 UID 排除",
+                DnsModeTitle = "DNS 模式",
+                DnsRespectPolicy = "遵循策略",
+                DnsHijack = "全域劫持",
+                DnsOff = "關閉",
+                SharedSectionTitle = "下聯共享轉發",
+                SharedSectionSummary = "僅在需要手機透明代理熱點/USB 下聯裝置時開啟；已自帶代理的電腦請加入來源排除避免雙重代理",
+                EnableSharedTitle = "接管熱點/USB 下聯流量",
+                SharedInterfacesTitle = "下聯網卡",
+                SharedExcludeSourceCidrTitle = "排除來源網段 (CIDR)",
+                SharedExcludeMacAddressTitle = "排除來源 MAC",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -336,6 +380,31 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 DnsRedirHost = "RedirHost",
                 DnsFakeIp = "FakeIP",
                 Ipv6Title = "Enable IPv6",
+            ),
+        EbpfOptions =
+            YumeStrings_NetworkSettings_EbpfOptions(
+                Title = "eBPF Options",
+                LocalSectionTitle = "Local Isolation & Routing",
+                LocalSectionSummary =
+                    "Local cgroup mode excludes tethering dnsmasq (UID 1052) and ADB/shell (UID 2000) by default to prevent FakeIP leaks onto USB/hotspot clients",
+                IsolateTetheringAndAdbTitle = "Isolate Tethering DNS & ADB",
+                BypassPrivateAddressTitle = "Bypass Private Addresses",
+                BypassCnTitle = "Kernel Bypass CN IP",
+                Ipv6Title = "Enable IPv6",
+                DnsSectionTitle = "DNS Policy",
+                DnsSectionSummary =
+                    "Respect Policy applies UID exclusions before hijacking port 53; Hijack intercepts port 53 regardless of UID",
+                DnsModeTitle = "DNS Mode",
+                DnsRespectPolicy = "Respect Policy",
+                DnsHijack = "Hijack All",
+                DnsOff = "Off",
+                SharedSectionTitle = "Shared Tethering",
+                SharedSectionSummary =
+                    "Enable only to transparently proxy hotspot/USB tethering clients; exclude clients running their own proxy to avoid nested proxying",
+                EnableSharedTitle = "Proxy Hotspot / USB Tethering",
+                SharedInterfacesTitle = "Downstream Interfaces",
+                SharedExcludeSourceCidrTitle = "Exclude Source CIDRs",
+                SharedExcludeMacAddressTitle = "Exclude Source MACs",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -474,6 +543,31 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 DnsFakeIp = "FakeIP",
                 Ipv6Title = "IPv6 を有効化",
             ),
+        EbpfOptions =
+            YumeStrings_NetworkSettings_EbpfOptions(
+                Title = "eBPF 設定",
+                LocalSectionTitle = "ローカル分離とルーティング",
+                LocalSectionSummary =
+                    "既定ではローカル cgroup のみ処理し、テザリング DNS (UID 1052) と ADB (UID 2000) を除外して FakeIP の漏洩を防ぎます",
+                IsolateTetheringAndAdbTitle = "テザリング DNS と ADB を分離",
+                BypassPrivateAddressTitle = "プライベートネットワークをバイパス",
+                BypassCnTitle = "中国大陸 IP をカーネルでバイパス",
+                Ipv6Title = "IPv6 を有効化",
+                DnsSectionTitle = "DNS ポリシー",
+                DnsSectionSummary =
+                    "ポリシー優先は UID 除外後にポート 53 を処理します。強制ハイジャックは UID 除外を無視します",
+                DnsModeTitle = "DNS モード",
+                DnsRespectPolicy = "ポリシー優先",
+                DnsHijack = "強制ハイジャック",
+                DnsOff = "オフ",
+                SharedSectionTitle = "テザリング共有転送",
+                SharedSectionSummary =
+                    "ホットスポットや USB テザリングの端末を透過プロキシする場合のみ有効化してください。独自プロキシを使う PC は除外できます",
+                EnableSharedTitle = "テザリング通信をプロキシ",
+                SharedInterfacesTitle = "下流インターフェース",
+                SharedExcludeSourceCidrTitle = "除外送信元 CIDR",
+                SharedExcludeMacAddressTitle = "除外送信元 MAC",
+            ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
                 ActiveTitle = "使用中のカーネル",
@@ -608,6 +702,31 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 DnsRedirHost = "RedirHost",
                 DnsFakeIp = "FakeIP",
                 Ipv6Title = "Включить IPv6",
+            ),
+        EbpfOptions =
+            YumeStrings_NetworkSettings_EbpfOptions(
+                Title = "Параметры eBPF",
+                LocalSectionTitle = "Локальная изоляция и маршрутизация",
+                LocalSectionSummary =
+                    "По умолчанию перехватывается только локальный cgroup, а dnsmasq раздачи (UID 1052) и ADB (UID 2000) исключены, чтобы не утекал FakeIP",
+                IsolateTetheringAndAdbTitle = "Изолировать DNS раздачи и ADB",
+                BypassPrivateAddressTitle = "Обходить частные сети",
+                BypassCnTitle = "Обход CN IP в ядре",
+                Ipv6Title = "Включить IPv6",
+                DnsSectionTitle = "Политика DNS",
+                DnsSectionSummary =
+                    "«По политике» сначала применяет исключения UID перед перехватом порта 53; «Перехват всех» игнорирует исключения UID",
+                DnsModeTitle = "Режим DNS",
+                DnsRespectPolicy = "По политике",
+                DnsHijack = "Перехват всех",
+                DnsOff = "Отключено",
+                SharedSectionTitle = "Общая раздача (Tethering)",
+                SharedSectionSummary =
+                    "Включайте только для прозрачного проксирования клиентов точки доступа/USB; исключите ПК со своим прокси",
+                EnableSharedTitle = "Проксировать клиентов раздачи",
+                SharedInterfacesTitle = "Подчинённые интерфейсы",
+                SharedExcludeSourceCidrTitle = "Исключить CIDR источников",
+                SharedExcludeMacAddressTitle = "Исключить MAC источников",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(

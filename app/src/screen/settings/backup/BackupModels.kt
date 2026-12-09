@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.core.model.TunnelState
@@ -108,6 +109,15 @@ data class NetworkSettingsBackup(
     val tunDnsMode: TunDnsMode = TunDnsMode.RedirHost,
     val tunFakeIpRange: String = "198.18.0.1/16",
     val tunFakeIpRange6: String = "fc00::/18",
+    val ebpfBypassCn: Boolean = true,
+    val ebpfIsolateTetheringAndAdb: Boolean = true,
+    val ebpfBypassPrivateAddress: Boolean = true,
+    val ebpfEnableIpv6: Boolean = true,
+    val ebpfDnsMode: EbpfDnsMode = EbpfDnsMode.RespectPolicy,
+    val ebpfEnableShared: Boolean = false,
+    val ebpfSharedInterfaces: List<String> = emptyList(),
+    val ebpfSharedExcludeSourceCidr: List<String> = emptyList(),
+    val ebpfSharedExcludeMacAddress: List<String> = emptyList(),
     val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
     val accessControlPackages: Set<String> = emptySet(),
     val accessControlSelectedFirst: Boolean = true,

@@ -20,6 +20,7 @@
 
 package com.github.yumeyucca.yumebox.data.store
 
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
@@ -43,9 +44,21 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val enableIPv6 by boolFlow(false)
     val systemProxy by boolFlow(true)
 
-    // All modes: drop the user override chain. Root Tun additionally skips mode geometry
-    // injection and compiler runtime patches (skipRuntimePatches).
+    // All modes: drop the user override chain. Root Tun and native eBPF additionally skip built-in
+    // mode fragment injection so the raw subscription runs verbatim.
     val disableAllOverride by boolFlow(false)
+
+    // Native eBPF options — safe Android defaults isolate tethering dnsmasq (UID 1052) and
+    // ADB/shell (UID 2000) under `respect_policy` and keep shared TC off unless explicitly enabled.
+    val ebpfBypassCn by boolFlow(true)
+    val ebpfIsolateTetheringAndAdb by boolFlow(true)
+    val ebpfBypassPrivateAddress by boolFlow(true)
+    val ebpfEnableIpv6 by boolFlow(true)
+    val ebpfDnsMode by enumFlow(EbpfDnsMode.RespectPolicy)
+    val ebpfEnableShared by boolFlow(false)
+    val ebpfSharedInterfaces by stringListFlow(emptyList())
+    val ebpfSharedExcludeSourceCidr by stringListFlow(emptyList())
+    val ebpfSharedExcludeMacAddress by stringListFlow(emptyList())
 
     // Network stack for both Root Tun and VpnService. VpnService cannot attach System/Mixed to its
     // app-owned fd, so the start path maps those onto gVisor.

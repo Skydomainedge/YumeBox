@@ -222,11 +222,13 @@ rule-providers:
 listeners+:
   - name: ebpf-in
     type: ebpf
-    mode: hybrid
-    dns-mode: hijack
+    mode: local
     bypass-rule-set: [CN-IP]
-    shared:
-      interface: [br0]
+    local:
+      dns-mode: respect_policy
+      ipv6: true
+      bypass-private-address: true
+      exclude-uid: [1052, 2000]
 rule-providers-merge:
   CN-IP:
     type: http
@@ -258,14 +260,92 @@ rule-providers-merge:
             .iter()
             .any(|listener| listener["name"] == "existing-in")
     );
-    assert!(
-        listeners
-            .iter()
-            .any(|listener| listener["name"] == "ebpf-in")
-    );
+    let ebpf_listener = listeners
+        .iter()
+        .find(|listener| listener["name"] == "ebpf-in")
+        .expect("ebpf-in listener");
+    assert_eq!(ebpf_listener["mode"], "local");
+    assert_eq!(ebpf_listener["local"]["dns-mode"], "respect_policy");
+    assert_eq!(ebpf_listener["local"]["bypass-private-address"], true);
+    assert_eq!(ebpf_listener["local"]["exclude-uid"], serde_json::json!([1052, 2000]));
+    assert!(ebpf_listener.get("shared").is_none());
     assert_eq!(
         root["rules"][0],
         JsonValue::String("RULE-SET,hijacking,REJECT,no-resolve".to_string())
+    );
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn ebpf_named_listener_override_deduplicates_by_name() {
+    let temp_dir = temp_dir("compiler-test-ebpf-listener-dedup");
+    let profile_path = temp_dir.join("config.yaml");
+    std::fs::write(
+        &profile_path,
+        r#"
+mode: rule
+listeners:
+  - name: existing-in
+    type: mixed
+    port: 7890
+"#,
+    )
+    .expect("write profile yaml");
+
+    let builtin_path = temp_dir.join("__ebpf_cn_override__.yaml");
+    std::fs::write(
+        &builtin_path,
+        r#"
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: local
+    local:
+      dns-mode: respect_policy
+      exclude-uid: [1052, 2000]
+"#,
+    )
+    .expect("write built-in eBPF override");
+
+    let user_path = temp_dir.join("user_ebpf.yaml");
+    std::fs::write(
+        &user_path,
+        r#"
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: hybrid
+    local:
+      dns-mode: respect_policy
+      exclude-uid: [1052, 2000]
+    shared:
+      interface: [rndis0]
+      dns-mode: respect_policy
+"#,
+    )
+    .expect("write user eBPF override");
+
+    let mut request = test_request(&temp_dir, &profile_path);
+    request.run_mode = RunMode::Ebpf;
+    request.overrides = vec![
+        override_spec(&builtin_path, "yaml"),
+        override_spec(&user_path, "yaml"),
+    ];
+    let result = r#override::compile_request(request, false).expect("compile should succeed");
+    assert!(result.success, "compile failed: {:?}", result.error);
+    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
+
+    let listeners = root["listeners"].as_array().expect("listeners array");
+    let ebpf_listeners: Vec<&JsonValue> = listeners
+        .iter()
+        .filter(|listener| listener["name"] == "ebpf-in")
+        .collect();
+    assert_eq!(ebpf_listeners.len(), 1, "ebpf-in must deduplicate by name");
+    assert_eq!(ebpf_listeners[0]["mode"], "hybrid");
+    assert_eq!(
+        ebpf_listeners[0]["shared"]["interface"],
+        serde_json::json!(["rndis0"])
     );
 
     let _ = std::fs::remove_dir_all(&temp_dir);

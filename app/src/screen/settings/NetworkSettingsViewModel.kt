@@ -24,6 +24,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.yumeyucca.yumebox.common.util.stateInWhileSubscribed
+import com.github.yumeyucca.yumebox.core.model.EbpfConfig
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.TunDnsMode
 import com.github.yumeyucca.yumebox.data.controller.NetworkSettingsController
 import com.github.yumeyucca.yumebox.data.model.AccessControlMode
@@ -68,6 +70,17 @@ class NetworkSettingsViewModel(
     private val tunDnsMode: Preference<TunDnsMode> = settings.tunDnsMode
     private val tunIfName: Preference<String> = settings.tunIfName
     private val tunMtu: Preference<Int> = settings.tunMtu
+
+    // Native eBPF options — its own service-config sub-page ([EbpfServiceOptionsScreen]).
+    private val ebpfBypassCn: Preference<Boolean> = settings.ebpfBypassCn
+    private val ebpfIsolateTetheringAndAdb: Preference<Boolean> = settings.ebpfIsolateTetheringAndAdb
+    private val ebpfBypassPrivateAddress: Preference<Boolean> = settings.ebpfBypassPrivateAddress
+    private val ebpfEnableIpv6: Preference<Boolean> = settings.ebpfEnableIpv6
+    private val ebpfDnsMode: Preference<EbpfDnsMode> = settings.ebpfDnsMode
+    private val ebpfEnableShared: Preference<Boolean> = settings.ebpfEnableShared
+    private val ebpfSharedInterfaces: Preference<List<String>> = settings.ebpfSharedInterfaces
+    private val ebpfSharedExcludeSourceCidr: Preference<List<String>> = settings.ebpfSharedExcludeSourceCidr
+    private val ebpfSharedExcludeMacAddress: Preference<List<String>> = settings.ebpfSharedExcludeMacAddress
     // Root availability, probed once on open — gates the Tun card (greyed when false, no toast).
     // Probing constructs the libsu shell, so a rooted device may surface its su prompt here; that
     // grant flow is intended. A non-rooted device fast-fails to false and the root cards stay
@@ -192,6 +205,71 @@ class NetworkSettingsViewModel(
                 ),
             )
 
+    data class EbpfOptionsScreenState(
+        val isolateTetheringAndAdb: Boolean = true,
+        val bypassPrivateAddress: Boolean = true,
+        val bypassCn: Boolean = true,
+        val enableIpv6: Boolean = true,
+        val dnsMode: EbpfDnsMode = EbpfDnsMode.RespectPolicy,
+        val enableShared: Boolean = false,
+        val sharedInterfaces: List<String> = emptyList(),
+        val sharedExcludeSourceCidr: List<String> = emptyList(),
+        val sharedExcludeMacAddress: List<String> = emptyList(),
+    )
+
+    val ebpfOptionsScreenState: StateFlow<EbpfOptionsScreenState> =
+        combine(
+                combine(
+                    ebpfIsolateTetheringAndAdb.state,
+                    ebpfBypassPrivateAddress.state,
+                    ebpfBypassCn.state,
+                    ebpfEnableIpv6.state,
+                    ebpfDnsMode.state,
+                ) { isolateTether, bypassPrivate, bypassCn, ipv6, dnsMode ->
+                    EbpfOptionsScreenState(
+                        isolateTetheringAndAdb = isolateTether,
+                        bypassPrivateAddress = bypassPrivate,
+                        bypassCn = bypassCn,
+                        enableIpv6 = ipv6,
+                        dnsMode = dnsMode,
+                    )
+                },
+                combine(
+                    ebpfEnableShared.state,
+                    ebpfSharedInterfaces.state,
+                    ebpfSharedExcludeSourceCidr.state,
+                    ebpfSharedExcludeMacAddress.state,
+                ) { enableShared, interfaces, excludeCidrs, excludeMacs ->
+                    EbpfSharedUiOptions(
+                        enableShared = enableShared,
+                        sharedInterfaces = interfaces,
+                        sharedExcludeSourceCidr = excludeCidrs,
+                        sharedExcludeMacAddress = excludeMacs,
+                    )
+                },
+            ) { base, shared ->
+                base.copy(
+                    enableShared = shared.enableShared,
+                    sharedInterfaces = shared.sharedInterfaces,
+                    sharedExcludeSourceCidr = shared.sharedExcludeSourceCidr,
+                    sharedExcludeMacAddress = shared.sharedExcludeMacAddress,
+                )
+            }
+            .stateInWhileSubscribed(
+                viewModelScope,
+                EbpfOptionsScreenState(
+                    isolateTetheringAndAdb = ebpfIsolateTetheringAndAdb.value,
+                    bypassPrivateAddress = ebpfBypassPrivateAddress.value,
+                    bypassCn = ebpfBypassCn.value,
+                    enableIpv6 = ebpfEnableIpv6.value,
+                    dnsMode = ebpfDnsMode.value,
+                    enableShared = ebpfEnableShared.value,
+                    sharedInterfaces = ebpfSharedInterfaces.value,
+                    sharedExcludeSourceCidr = ebpfSharedExcludeSourceCidr.value,
+                    sharedExcludeMacAddress = ebpfSharedExcludeMacAddress.value,
+                ),
+            )
+
     init {
         viewModelScope.launch {
             // Everything below reads the kernel directory; none of it may run on the caller's
@@ -282,6 +360,35 @@ class NetworkSettingsViewModel(
 
     fun onTunMtuChange(value: Int) {
         if (value in 576..9000) controller.setAndRestartIfNeeded(tunMtu, value)
+    }
+
+    fun onEbpfIsolateTetheringAndAdbChange(enabled: Boolean) =
+        controller.setAndRestartIfNeeded(ebpfIsolateTetheringAndAdb, enabled)
+
+    fun onEbpfBypassPrivateAddressChange(enabled: Boolean) =
+        controller.setAndRestartIfNeeded(ebpfBypassPrivateAddress, enabled)
+
+    fun onEbpfBypassCnChange(enabled: Boolean) = controller.setAndRestartIfNeeded(ebpfBypassCn, enabled)
+
+    fun onEbpfEnableIpv6Change(enabled: Boolean) = controller.setAndRestartIfNeeded(ebpfEnableIpv6, enabled)
+
+    fun onEbpfDnsModeChange(value: EbpfDnsMode) = controller.setAndRestartIfNeeded(ebpfDnsMode, value)
+
+    fun onEbpfEnableSharedChange(enabled: Boolean) = controller.setAndRestartIfNeeded(ebpfEnableShared, enabled)
+
+    fun onEbpfSharedInterfacesChange(raw: String) {
+        val parsed = EbpfConfig.parseCsvEntries(raw).filterNot { it.equals("lo", ignoreCase = true) }
+        controller.setAndRestartIfNeeded(ebpfSharedInterfaces, parsed)
+    }
+
+    fun onEbpfSharedExcludeSourceCidrChange(raw: String) {
+        val parsed = EbpfConfig.parseCsvEntries(raw).mapNotNull(EbpfConfig::normalizeCidrOrNull).distinct()
+        controller.setAndRestartIfNeeded(ebpfSharedExcludeSourceCidr, parsed)
+    }
+
+    fun onEbpfSharedExcludeMacAddressChange(raw: String) {
+        val parsed = EbpfConfig.parseCsvEntries(raw).mapNotNull(EbpfConfig::normalizeMacOrNull).distinct()
+        controller.setAndRestartIfNeeded(ebpfSharedExcludeMacAddress, parsed)
     }
 
     fun onDisableAllOverrideChange(enabled: Boolean) {
@@ -455,6 +562,13 @@ private data class KernelUiSelection(
     val busy: Boolean,
     val active: String,
     val installed: List<InstalledKernelUi>,
+)
+
+private data class EbpfSharedUiOptions(
+    val enableShared: Boolean,
+    val sharedInterfaces: List<String>,
+    val sharedExcludeSourceCidr: List<String>,
+    val sharedExcludeMacAddress: List<String>,
 )
 
 data class CommonTunOptionsUiState(

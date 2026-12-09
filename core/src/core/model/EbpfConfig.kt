@@ -57,8 +57,10 @@ data class EbpfConfig(
     val bypassPrivateAddress: Boolean = true,
     // Emit CN-IP kernel bypass rule-set & provider; turning this off keeps the ebpf-in listener.
     val bypassCn: Boolean = true,
-    // Exclude AID_DNS_TETHER (1052) and AID_SHELL (2000) to protect USB/hotspot tethering & ADB.
-    val isolateTetheringAndAdb: Boolean = true,
+    // Exclude AID_DNS_TETHER (1052, Android tethering dnsmasq) to stop Fake-IP leaking to USB/Wi-Fi clients.
+    val isolateTetheringDns: Boolean = true,
+    // Exclude AID_SHELL (2000, non-root adbd & adb shell) so ADB debugging & USB shell stay off eBPF.
+    val isolateAdb: Boolean = true,
     // Concrete UIDs resolved app-side via RootPackageShell/PackageManager (cmfa builds stub out
     // mihomo's include-package/exclude-package).
     val includeUid: List<Int> = emptyList(),

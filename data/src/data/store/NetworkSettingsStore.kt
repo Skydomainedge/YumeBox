@@ -51,7 +51,8 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     // Native eBPF options — safe Android defaults isolate tethering dnsmasq (UID 1052) and
     // ADB/shell (UID 2000) under `respect_policy` and keep shared TC off unless explicitly enabled.
     val ebpfBypassCn by boolFlow(true)
-    val ebpfIsolateTetheringAndAdb by boolFlow(true)
+    val ebpfIsolateTetheringDns by boolFlow(true)
+    val ebpfIsolateAdb by boolFlow(true)
     val ebpfBypassPrivateAddress by boolFlow(true)
     val ebpfEnableIpv6 by boolFlow(true)
     val ebpfDnsMode by enumFlow(EbpfDnsMode.RespectPolicy)

@@ -69,24 +69,30 @@ internal val ZhHansYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         EbpfOptions =
             YumeStrings_NetworkSettings_EbpfOptions(
                 Title = "eBPF 配置",
-                LocalSectionTitle = "本机隔离与路由",
-                LocalSectionSummary = "默认仅接管本机 cgroup，并排除热共享/USB DNS (UID 1052) 与 ADB (UID 2000)，防止 FakeIP 泄漏至下联设备",
-                IsolateTetheringAndAdbTitle = "隔离热共享/USB DNS 与 ADB",
+                LocalSectionTitle = "隔离与保护",
+                LocalSectionSummary = "排除 Android 共享网络 dnsmasq (UID 1052)、ADB/Shell (UID 2000) 与私有网段，避免向 USB/热点下联设备下发 FakeIP",
+                IsolateTetheringDnsTitle = "隔离热共享 / USB DNS",
+                IsolateAdbTitle = "隔离 ADB / Shell 网络栈",
                 BypassPrivateAddressTitle = "绕过私有网络",
+                RoutingSectionTitle = "路由与协议",
+                RoutingSectionSummary = "内核级中国大陆 IP 绕过与双栈 IPv6 接管（关闭国内直连不会移除 eBPF 监听）",
                 BypassCnTitle = "国内 IP 内核直连",
                 Ipv6Title = "启用 IPv6",
                 DnsSectionTitle = "DNS 策略",
-                DnsSectionSummary = "遵循策略会先执行 UID 排除再劫持 53 端口；全局劫持会忽略 UID 排除",
+                DnsSectionSummary = "遵循策略会先应用 UID 排除再劫持 53 端口；本机 netd 仍保持零泄漏 DNS 接管",
+                DnsHijackConflictSummary = "注意：全局劫持会忽略上方的 UID 隔离，可能导致 USB/热点下联设备收到 FakeIP 黑洞，建议切回「遵循策略」",
                 DnsModeTitle = "DNS 模式",
                 DnsRespectPolicy = "遵循策略",
                 DnsHijack = "全局劫持",
                 DnsOff = "关闭",
                 SharedSectionTitle = "下联共享转发",
-                SharedSectionSummary = "仅在需要手机透明代理热点/USB 下联设备时开启；已自带代理的电脑请加入来源排除避免双重代理",
-                EnableSharedTitle = "接管热点/USB 下联流量",
+                SharedSectionSummary = "仅在需要手机透明代理热点/USB 下联设备时开启；自带代理的电脑请加入来源排除避免双重代理",
+                EnableSharedTitle = "接管热点 / USB 下联流量",
                 SharedInterfacesTitle = "下联网卡",
                 SharedExcludeSourceCidrTitle = "排除来源网段 (CIDR)",
                 SharedExcludeMacAddressTitle = "排除来源 MAC",
+                DisableOverrideNotice = "已开启「禁用所有覆写」，当前 eBPF 参数由订阅原配置直接控制，以下选项暂不生效",
+                UnsetPlaceholder = "未设置",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -226,24 +232,30 @@ internal val ZhYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         EbpfOptions =
             YumeStrings_NetworkSettings_EbpfOptions(
                 Title = "eBPF 設定",
-                LocalSectionTitle = "本機隔離與路由",
-                LocalSectionSummary = "預設僅接管本機 cgroup，並排除熱點/USB DNS (UID 1052) 與 ADB (UID 2000)，防止 FakeIP 洩漏至下聯裝置",
-                IsolateTetheringAndAdbTitle = "隔離熱點/USB DNS 與 ADB",
+                LocalSectionTitle = "隔離與保護",
+                LocalSectionSummary = "排除 Android 共享網路 dnsmasq (UID 1052)、ADB/Shell (UID 2000) 與私有網段，避免向 USB/熱點下聯裝置下發 FakeIP",
+                IsolateTetheringDnsTitle = "隔離熱點 / USB DNS",
+                IsolateAdbTitle = "隔離 ADB / Shell 網路堆疊",
                 BypassPrivateAddressTitle = "略過私人網路",
+                RoutingSectionTitle = "路由與協定",
+                RoutingSectionSummary = "核心級中國大陸 IP 略過與雙堆疊 IPv6 接管（關閉直連不會移除 eBPF 監聽）",
                 BypassCnTitle = "中國大陸 IP 核心直連",
                 Ipv6Title = "啟用 IPv6",
                 DnsSectionTitle = "DNS 策略",
-                DnsSectionSummary = "遵循策略會先套用 UID 排除再劫持 53 連接埠；全域劫持會忽略 UID 排除",
+                DnsSectionSummary = "遵循策略會先套用 UID 排除再劫持 53 連接埠；本機 netd 仍保持零洩漏 DNS 接管",
+                DnsHijackConflictSummary = "注意：全域劫持會忽略上方的 UID 隔離，可能導致 USB/熱點下聯裝置收到 FakeIP 黑洞，建議切回「遵循策略」",
                 DnsModeTitle = "DNS 模式",
                 DnsRespectPolicy = "遵循策略",
                 DnsHijack = "全域劫持",
                 DnsOff = "關閉",
                 SharedSectionTitle = "下聯共享轉發",
                 SharedSectionSummary = "僅在需要手機透明代理熱點/USB 下聯裝置時開啟；已自帶代理的電腦請加入來源排除避免雙重代理",
-                EnableSharedTitle = "接管熱點/USB 下聯流量",
+                EnableSharedTitle = "接管熱點 / USB 下聯流量",
                 SharedInterfacesTitle = "下聯網卡",
                 SharedExcludeSourceCidrTitle = "排除來源網段 (CIDR)",
                 SharedExcludeMacAddressTitle = "排除來源 MAC",
+                DisableOverrideNotice = "已開啟「停用所有覆寫」，目前 eBPF 參數由原設定檔直接控制，以下選項暫不生效",
+                UnsetPlaceholder = "未設定",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -384,16 +396,22 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         EbpfOptions =
             YumeStrings_NetworkSettings_EbpfOptions(
                 Title = "eBPF Options",
-                LocalSectionTitle = "Local Isolation & Routing",
+                LocalSectionTitle = "Isolation & Protection",
                 LocalSectionSummary =
-                    "Local cgroup mode excludes tethering dnsmasq (UID 1052) and ADB/shell (UID 2000) by default to prevent FakeIP leaks onto USB/hotspot clients",
-                IsolateTetheringAndAdbTitle = "Isolate Tethering DNS & ADB",
+                    "Excludes Android tethering dnsmasq (UID 1052), ADB/shell (UID 2000), and private CIDRs so USB/hotspot clients never receive FakeIP",
+                IsolateTetheringDnsTitle = "Isolate Tethering / USB DNS",
+                IsolateAdbTitle = "Isolate ADB / Shell Stack",
                 BypassPrivateAddressTitle = "Bypass Private Addresses",
+                RoutingSectionTitle = "Routing & Protocol",
+                RoutingSectionSummary =
+                    "Kernel-level CN IP bypass and dual-stack IPv6 interception (disabling CN bypass keeps the ebpf-in listener active)",
                 BypassCnTitle = "Kernel Bypass CN IP",
                 Ipv6Title = "Enable IPv6",
                 DnsSectionTitle = "DNS Policy",
                 DnsSectionSummary =
-                    "Respect Policy applies UID exclusions before hijacking port 53; Hijack intercepts port 53 regardless of UID",
+                    "Respect Policy applies UID exclusions before hijacking port 53 while keeping local netd on zero-leak DNS",
+                DnsHijackConflictSummary =
+                    "Warning: Hijack All ignores the UID exclusions above and can leak FakeIP to USB/hotspot clients; switch back to Respect Policy",
                 DnsModeTitle = "DNS Mode",
                 DnsRespectPolicy = "Respect Policy",
                 DnsHijack = "Hijack All",
@@ -405,6 +423,9 @@ internal val EnYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 SharedInterfacesTitle = "Downstream Interfaces",
                 SharedExcludeSourceCidrTitle = "Exclude Source CIDRs",
                 SharedExcludeMacAddressTitle = "Exclude Source MACs",
+                DisableOverrideNotice =
+                    "Disable All Overrides is enabled; eBPF parameters come directly from the raw profile and the controls below are inactive",
+                UnsetPlaceholder = "Not set",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -546,16 +567,22 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         EbpfOptions =
             YumeStrings_NetworkSettings_EbpfOptions(
                 Title = "eBPF 設定",
-                LocalSectionTitle = "ローカル分離とルーティング",
+                LocalSectionTitle = "分離と保護",
                 LocalSectionSummary =
-                    "既定ではローカル cgroup のみ処理し、テザリング DNS (UID 1052) と ADB (UID 2000) を除外して FakeIP の漏洩を防ぎます",
-                IsolateTetheringAndAdbTitle = "テザリング DNS と ADB を分離",
+                    "テザリング dnsmasq (UID 1052)、ADB/Shell (UID 2000)、プライベート網を除外し、USB/ホットスポット端末への FakeIP 漏洩を防ぎます",
+                IsolateTetheringDnsTitle = "テザリング / USB DNS を分離",
+                IsolateAdbTitle = "ADB / Shell ネットワークを分離",
                 BypassPrivateAddressTitle = "プライベートネットワークをバイパス",
+                RoutingSectionTitle = "ルーティングとプロトコル",
+                RoutingSectionSummary =
+                    "カーネルでの中国大陸 IP バイパスとデュアルスタック IPv6（国内バイパスを切っても ebpf-in は有効のままです）",
                 BypassCnTitle = "中国大陸 IP をカーネルでバイパス",
                 Ipv6Title = "IPv6 を有効化",
                 DnsSectionTitle = "DNS ポリシー",
                 DnsSectionSummary =
-                    "ポリシー優先は UID 除外後にポート 53 を処理します。強制ハイジャックは UID 除外を無視します",
+                    "ポリシー優先は UID 除外後にポート 53 を処理し、端末の netd は引き続きリーク防止 DNS を使います",
+                DnsHijackConflictSummary =
+                    "注意：強制ハイジャックは上の UID 分離を無視するため、USB/テザリング端末へ FakeIP が漏れる恐れがあります。「ポリシー優先」を推奨します",
                 DnsModeTitle = "DNS モード",
                 DnsRespectPolicy = "ポリシー優先",
                 DnsHijack = "強制ハイジャック",
@@ -567,6 +594,9 @@ internal val JaYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 SharedInterfacesTitle = "下流インターフェース",
                 SharedExcludeSourceCidrTitle = "除外送信元 CIDR",
                 SharedExcludeMacAddressTitle = "除外送信元 MAC",
+                DisableOverrideNotice =
+                    "「すべての上書きを無効化」がオンのため、eBPF 設定は元のプロファイルがそのまま使われ、下の項目は無効です",
+                UnsetPlaceholder = "未設定",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(
@@ -706,16 +736,22 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
         EbpfOptions =
             YumeStrings_NetworkSettings_EbpfOptions(
                 Title = "Параметры eBPF",
-                LocalSectionTitle = "Локальная изоляция и маршрутизация",
+                LocalSectionTitle = "Изоляция и защита",
                 LocalSectionSummary =
-                    "По умолчанию перехватывается только локальный cgroup, а dnsmasq раздачи (UID 1052) и ADB (UID 2000) исключены, чтобы не утекал FakeIP",
-                IsolateTetheringAndAdbTitle = "Изолировать DNS раздачи и ADB",
+                    "Исключает dnsmasq раздачи (UID 1052), ADB/shell (UID 2000) и частные сети, чтобы клиенты USB/точки доступа не получали FakeIP",
+                IsolateTetheringDnsTitle = "Изолировать DNS раздачи / USB",
+                IsolateAdbTitle = "Изолировать стек ADB / Shell",
                 BypassPrivateAddressTitle = "Обходить частные сети",
+                RoutingSectionTitle = "Маршрутизация и протоколы",
+                RoutingSectionSummary =
+                    "Обход CN IP в ядре и перехват IPv6 (отключение обхода CN сохраняет слушатель ebpf-in активным)",
                 BypassCnTitle = "Обход CN IP в ядре",
                 Ipv6Title = "Включить IPv6",
                 DnsSectionTitle = "Политика DNS",
                 DnsSectionSummary =
-                    "«По политике» сначала применяет исключения UID перед перехватом порта 53; «Перехват всех» игнорирует исключения UID",
+                    "«По политике» применяет исключения UID до перехвата порта 53, сохраняя защиту DNS для локального netd",
+                DnsHijackConflictSummary =
+                    "Внимание: «Перехват всех» игнорирует исключения UID выше и может отдавать FakeIP клиентам раздачи; рекомендуется «По политике»",
                 DnsModeTitle = "Режим DNS",
                 DnsRespectPolicy = "По политике",
                 DnsHijack = "Перехват всех",
@@ -727,6 +763,9 @@ internal val RuYumeStrings_NetworkSettings: YumeStrings_NetworkSettings =
                 SharedInterfacesTitle = "Подчинённые интерфейсы",
                 SharedExcludeSourceCidrTitle = "Исключить CIDR источников",
                 SharedExcludeMacAddressTitle = "Исключить MAC источников",
+                DisableOverrideNotice =
+                    "Включено «Отключить все переопределения»: параметры eBPF берутся из исходного профиля, переключатели ниже неактивны",
+                UnsetPlaceholder = "Не задано",
             ),
         Kernel =
             YumeStrings_NetworkSettings_Kernel(

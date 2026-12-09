@@ -73,7 +73,8 @@ class NetworkSettingsViewModel(
 
     // Native eBPF options — its own service-config sub-page ([EbpfServiceOptionsScreen]).
     private val ebpfBypassCn: Preference<Boolean> = settings.ebpfBypassCn
-    private val ebpfIsolateTetheringAndAdb: Preference<Boolean> = settings.ebpfIsolateTetheringAndAdb
+    private val ebpfIsolateTetheringDns: Preference<Boolean> = settings.ebpfIsolateTetheringDns
+    private val ebpfIsolateAdb: Preference<Boolean> = settings.ebpfIsolateAdb
     private val ebpfBypassPrivateAddress: Preference<Boolean> = settings.ebpfBypassPrivateAddress
     private val ebpfEnableIpv6: Preference<Boolean> = settings.ebpfEnableIpv6
     private val ebpfDnsMode: Preference<EbpfDnsMode> = settings.ebpfDnsMode
@@ -206,7 +207,9 @@ class NetworkSettingsViewModel(
             )
 
     data class EbpfOptionsScreenState(
-        val isolateTetheringAndAdb: Boolean = true,
+        val disableAllOverride: Boolean = false,
+        val isolateTetheringDns: Boolean = true,
+        val isolateAdb: Boolean = true,
         val bypassPrivateAddress: Boolean = true,
         val bypassCn: Boolean = true,
         val enableIpv6: Boolean = true,
@@ -220,20 +223,21 @@ class NetworkSettingsViewModel(
     val ebpfOptionsScreenState: StateFlow<EbpfOptionsScreenState> =
         combine(
                 combine(
-                    ebpfIsolateTetheringAndAdb.state,
+                    disableAllOverride.state,
+                    ebpfIsolateTetheringDns.state,
+                    ebpfIsolateAdb.state,
                     ebpfBypassPrivateAddress.state,
                     ebpfBypassCn.state,
-                    ebpfEnableIpv6.state,
-                    ebpfDnsMode.state,
-                ) { isolateTether, bypassPrivate, bypassCn, ipv6, dnsMode ->
+                ) { disableOverride, isolateTether, isolateAdb, bypassPrivate, bypassCn ->
                     EbpfOptionsScreenState(
-                        isolateTetheringAndAdb = isolateTether,
+                        disableAllOverride = disableOverride,
+                        isolateTetheringDns = isolateTether,
+                        isolateAdb = isolateAdb,
                         bypassPrivateAddress = bypassPrivate,
                         bypassCn = bypassCn,
-                        enableIpv6 = ipv6,
-                        dnsMode = dnsMode,
                     )
                 },
+                combine(ebpfEnableIpv6.state, ebpfDnsMode.state) { ipv6, dnsMode -> ipv6 to dnsMode },
                 combine(
                     ebpfEnableShared.state,
                     ebpfSharedInterfaces.state,
@@ -247,8 +251,10 @@ class NetworkSettingsViewModel(
                         sharedExcludeMacAddress = excludeMacs,
                     )
                 },
-            ) { base, shared ->
+            ) { base, protocol, shared ->
                 base.copy(
+                    enableIpv6 = protocol.first,
+                    dnsMode = protocol.second,
                     enableShared = shared.enableShared,
                     sharedInterfaces = shared.sharedInterfaces,
                     sharedExcludeSourceCidr = shared.sharedExcludeSourceCidr,
@@ -258,7 +264,9 @@ class NetworkSettingsViewModel(
             .stateInWhileSubscribed(
                 viewModelScope,
                 EbpfOptionsScreenState(
-                    isolateTetheringAndAdb = ebpfIsolateTetheringAndAdb.value,
+                    disableAllOverride = disableAllOverride.value,
+                    isolateTetheringDns = ebpfIsolateTetheringDns.value,
+                    isolateAdb = ebpfIsolateAdb.value,
                     bypassPrivateAddress = ebpfBypassPrivateAddress.value,
                     bypassCn = ebpfBypassCn.value,
                     enableIpv6 = ebpfEnableIpv6.value,
@@ -362,8 +370,10 @@ class NetworkSettingsViewModel(
         if (value in 576..9000) controller.setAndRestartIfNeeded(tunMtu, value)
     }
 
-    fun onEbpfIsolateTetheringAndAdbChange(enabled: Boolean) =
-        controller.setAndRestartIfNeeded(ebpfIsolateTetheringAndAdb, enabled)
+    fun onEbpfIsolateTetheringDnsChange(enabled: Boolean) =
+        controller.setAndRestartIfNeeded(ebpfIsolateTetheringDns, enabled)
+
+    fun onEbpfIsolateAdbChange(enabled: Boolean) = controller.setAndRestartIfNeeded(ebpfIsolateAdb, enabled)
 
     fun onEbpfBypassPrivateAddressChange(enabled: Boolean) =
         controller.setAndRestartIfNeeded(ebpfBypassPrivateAddress, enabled)

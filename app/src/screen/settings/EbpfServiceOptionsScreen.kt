@@ -22,6 +22,12 @@
 
 package com.github.yumeyucca.yumebox.screen.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,41 +39,68 @@ import com.github.yumeyucca.yumebox.presentation.component.*
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Root native eBPF "service config" sub-page. Exposes the local isolation, DNS policy, and opt-in
- * shared tethering controls that feed [com.github.yumeyucca.yumebox.runtime.service.session.EbpfOverride].
- * Shares [NetworkSettingsViewModel] with the network settings picker screen.
+ * Root native eBPF "service config" sub-page. Mirrors [TunServiceOptionsScreen]'s Miuix card rhythm
+ * and exposes explicit toggles for local stack isolation, kernel routing, DNS policy, and opt-in
+ * shared tethering controls. Shares [NetworkSettingsViewModel] with the network settings screen.
  */
 @Composable
 fun EbpfServiceOptionsScreen() {
     val viewModel = koinViewModel<NetworkSettingsViewModel>()
     val screen by viewModel.ebpfOptionsScreenState.collectAsState()
+    val controlsEnabled = !screen.disableAllOverride
+    val hasUidIsolation = screen.isolateTetheringDns || screen.isolateAdb
+    val dnsSummary =
+        if (hasUidIsolation && screen.dnsMode == EbpfDnsMode.Hijack) {
+            YumeTxt.NetworkSettings.EbpfOptions.DnsHijackConflictSummary
+        } else {
+            YumeTxt.NetworkSettings.EbpfOptions.DnsSectionSummary
+        }
 
     ServiceOptionsPage(YumeTxt.NetworkSettings.EbpfOptions.Title) {
+        if (screen.disableAllOverride) {
+            item { SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.DisableOverrideNotice) }
+        }
         item {
             Title(YumeTxt.NetworkSettings.EbpfOptions.LocalSectionTitle)
             AppCard {
                 PreferenceSwitchItem(
-                    title = YumeTxt.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle,
-                    checked = screen.isolateTetheringAndAdb,
-                    onCheckedChange = viewModel::onEbpfIsolateTetheringAndAdbChange,
+                    title = YumeTxt.NetworkSettings.EbpfOptions.IsolateTetheringDnsTitle,
+                    checked = screen.isolateTetheringDns,
+                    enabled = controlsEnabled,
+                    onCheckedChange = viewModel::onEbpfIsolateTetheringDnsChange,
+                )
+                PreferenceSwitchItem(
+                    title = YumeTxt.NetworkSettings.EbpfOptions.IsolateAdbTitle,
+                    checked = screen.isolateAdb,
+                    enabled = controlsEnabled,
+                    onCheckedChange = viewModel::onEbpfIsolateAdbChange,
                 )
                 PreferenceSwitchItem(
                     title = YumeTxt.NetworkSettings.EbpfOptions.BypassPrivateAddressTitle,
                     checked = screen.bypassPrivateAddress,
+                    enabled = controlsEnabled,
                     onCheckedChange = viewModel::onEbpfBypassPrivateAddressChange,
                 )
+            }
+            SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.LocalSectionSummary)
+        }
+        item {
+            Title(YumeTxt.NetworkSettings.EbpfOptions.RoutingSectionTitle)
+            AppCard {
                 PreferenceSwitchItem(
                     title = YumeTxt.NetworkSettings.EbpfOptions.BypassCnTitle,
                     checked = screen.bypassCn,
+                    enabled = controlsEnabled,
                     onCheckedChange = viewModel::onEbpfBypassCnChange,
                 )
                 PreferenceSwitchItem(
                     title = YumeTxt.NetworkSettings.EbpfOptions.Ipv6Title,
                     checked = screen.enableIpv6,
+                    enabled = controlsEnabled,
                     onCheckedChange = viewModel::onEbpfEnableIpv6Change,
                 )
             }
-            SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.LocalSectionSummary)
+            SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.RoutingSectionSummary)
         }
         item {
             Title(YumeTxt.NetworkSettings.EbpfOptions.DnsSectionTitle)
@@ -76,11 +109,12 @@ fun EbpfServiceOptionsScreen() {
                     title = YumeTxt.NetworkSettings.EbpfOptions.DnsModeTitle,
                     currentValue = screen.dnsMode,
                     values = listOf(EbpfDnsMode.RespectPolicy, EbpfDnsMode.Hijack, EbpfDnsMode.Off),
+                    enabled = controlsEnabled,
                     onValueChange = viewModel::onEbpfDnsModeChange,
                     label = ::ebpfDnsModeLabel,
                 )
             }
-            SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.DnsSectionSummary)
+            SectionSummary(dnsSummary)
         }
         item {
             Title(YumeTxt.NetworkSettings.EbpfOptions.SharedSectionTitle)
@@ -88,29 +122,42 @@ fun EbpfServiceOptionsScreen() {
                 PreferenceSwitchItem(
                     title = YumeTxt.NetworkSettings.EbpfOptions.EnableSharedTitle,
                     checked = screen.enableShared,
+                    enabled = controlsEnabled,
                     onCheckedChange = viewModel::onEbpfEnableSharedChange,
                 )
-                if (screen.enableShared) {
+                AnimatedVisibility(
+                    visible = screen.enableShared,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
                     val effectiveInterfaces =
                         screen.sharedInterfaces.ifEmpty { EbpfConfig.DefaultAndroidTetherInterfaces }
-                    TextInputArrowItem(
-                        title = YumeTxt.NetworkSettings.EbpfOptions.SharedInterfacesTitle,
-                        value = effectiveInterfaces.joinToString(", "),
-                        keyboardType = KeyboardType.Text,
-                        onConfirm = viewModel::onEbpfSharedInterfacesChange,
-                    )
-                    TextInputArrowItem(
-                        title = YumeTxt.NetworkSettings.EbpfOptions.SharedExcludeSourceCidrTitle,
-                        value = screen.sharedExcludeSourceCidr.joinToString(", "),
-                        keyboardType = KeyboardType.Text,
-                        onConfirm = viewModel::onEbpfSharedExcludeSourceCidrChange,
-                    )
-                    TextInputArrowItem(
-                        title = YumeTxt.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle,
-                        value = screen.sharedExcludeMacAddress.joinToString(", "),
-                        keyboardType = KeyboardType.Text,
-                        onConfirm = viewModel::onEbpfSharedExcludeMacAddressChange,
-                    )
+                    val unsetLabel = YumeTxt.NetworkSettings.EbpfOptions.UnsetPlaceholder
+                    Column {
+                        TextInputArrowItem(
+                            title = YumeTxt.NetworkSettings.EbpfOptions.SharedInterfacesTitle,
+                            value = effectiveInterfaces.joinToString(", "),
+                            keyboardType = KeyboardType.Text,
+                            enabled = controlsEnabled,
+                            onConfirm = viewModel::onEbpfSharedInterfacesChange,
+                        )
+                        TextInputArrowItem(
+                            title = YumeTxt.NetworkSettings.EbpfOptions.SharedExcludeSourceCidrTitle,
+                            value = screen.sharedExcludeSourceCidr.joinToString(", "),
+                            keyboardType = KeyboardType.Text,
+                            enabled = controlsEnabled,
+                            emptyPlaceholder = unsetLabel,
+                            onConfirm = viewModel::onEbpfSharedExcludeSourceCidrChange,
+                        )
+                        TextInputArrowItem(
+                            title = YumeTxt.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle,
+                            value = screen.sharedExcludeMacAddress.joinToString(", "),
+                            keyboardType = KeyboardType.Text,
+                            enabled = controlsEnabled,
+                            emptyPlaceholder = unsetLabel,
+                            onConfirm = viewModel::onEbpfSharedExcludeMacAddressChange,
+                        )
+                    }
                 }
             }
             SectionSummary(YumeTxt.NetworkSettings.EbpfOptions.SharedSectionSummary)

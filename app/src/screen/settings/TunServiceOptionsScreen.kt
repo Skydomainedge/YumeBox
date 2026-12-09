@@ -167,16 +167,20 @@ internal fun TextInputArrowItem(
     value: String,
     keyboardType: KeyboardType,
     onConfirm: (String) -> Unit,
+    enabled: Boolean = true,
+    emptyPlaceholder: String = "",
 ) {
     val showDialog = remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val displayText = value.ifBlank { emptyPlaceholder }
 
     PreferenceArrowItem(
         title = title,
+        enabled = enabled,
         endActions = {
             Text(
-                text = value,
+                text = displayText,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.End,
                 maxLines = 1,

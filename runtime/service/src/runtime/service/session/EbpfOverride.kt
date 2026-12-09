@@ -60,8 +60,11 @@ object EbpfOverride {
         val includeUids = config.includeUid.filter { it >= 0 }.distinct().sorted()
         val excludeUids =
             buildList {
-                    if (config.isolateTetheringAndAdb) {
-                        addAll(EbpfConfig.DefaultIsolatedSystemUids)
+                    if (config.isolateTetheringDns) {
+                        add(EbpfConfig.UID_DNS_TETHER)
+                    }
+                    if (config.isolateAdb) {
+                        add(EbpfConfig.UID_SHELL_ADB)
                     }
                     addAll(config.excludeUid)
                 }

@@ -6501,6 +6501,20 @@ public object YumeTxt {
                         *args,
                     )
 
+            public val DnsHijackConflictSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary
+
+            @androidx.compose.runtime.Composable
+            public fun DnsHijackConflictSummary(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary,
+                        *args,
+                    )
+
             public val DnsModeTitle: String
                 get() = YumeLocaleManager.activeStrings.NetworkSettings.TunOptions.DnsModeTitle
 
@@ -6594,17 +6608,30 @@ public object YumeTxt {
                         *args,
                     )
 
-            public val IsolateTetheringAndAdbTitle: String
-                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle
+            public val IsolateTetheringDnsTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringDnsTitle
 
             @androidx.compose.runtime.Composable
-            public fun IsolateTetheringAndAdbTitle(vararg args: Any?): String =
+            public fun IsolateTetheringDnsTitle(vararg args: Any?): String =
                 if (args.isEmpty())
-                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringDnsTitle
                 else
                     String.format(
                         java.util.Locale.getDefault(),
-                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringAndAdbTitle,
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateTetheringDnsTitle,
+                        *args,
+                    )
+
+            public val IsolateAdbTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateAdbTitle
+
+            @androidx.compose.runtime.Composable
+            public fun IsolateAdbTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateAdbTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.IsolateAdbTitle,
                         *args,
                     )
 
@@ -6619,6 +6646,32 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.BypassPrivateAddressTitle,
+                        *args,
+                    )
+
+            public val RoutingSectionTitle: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionTitle
+
+            @androidx.compose.runtime.Composable
+            public fun RoutingSectionTitle(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionTitle
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionTitle,
+                        *args,
+                    )
+
+            public val RoutingSectionSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionSummary
+
+            @androidx.compose.runtime.Composable
+            public fun RoutingSectionSummary(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.RoutingSectionSummary,
                         *args,
                     )
 
@@ -6671,6 +6724,20 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsSectionSummary,
+                        *args,
+                    )
+
+            public val DnsHijackConflictSummary: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary
+
+            @androidx.compose.runtime.Composable
+            public fun DnsHijackConflictSummary(vararg args: Any?): String =
+                if (args.isEmpty())
+                    YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DnsHijackConflictSummary,
                         *args,
                     )
 
@@ -6803,6 +6870,32 @@ public object YumeTxt {
                     String.format(
                         java.util.Locale.getDefault(),
                         YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.SharedExcludeMacAddressTitle,
+                        *args,
+                    )
+
+            public val DisableOverrideNotice: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DisableOverrideNotice
+
+            @androidx.compose.runtime.Composable
+            public fun DisableOverrideNotice(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DisableOverrideNotice
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.DisableOverrideNotice,
+                        *args,
+                    )
+
+            public val UnsetPlaceholder: String
+                get() = YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.UnsetPlaceholder
+
+            @androidx.compose.runtime.Composable
+            public fun UnsetPlaceholder(vararg args: Any?): String =
+                if (args.isEmpty()) YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.UnsetPlaceholder
+                else
+                    String.format(
+                        java.util.Locale.getDefault(),
+                        YumeLocaleManager.activeStrings.NetworkSettings.EbpfOptions.UnsetPlaceholder,
                         *args,
                     )
         }

@@ -80,12 +80,14 @@ fun <T> PreferenceEnumItem(
     onValueChange: (T) -> Unit,
     label: (T) -> String,
     summary: String? = null,
+    enabled: Boolean = true,
 ) {
     GlassDropdownPreference(
         title = title,
         summary = summary,
         options = values.map { GlassDropdownOption(it, label(it)) },
         selected = currentValue,
+        enabled = enabled,
         onSelected = onValueChange,
     )
 }

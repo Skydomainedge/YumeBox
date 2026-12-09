@@ -924,12 +924,16 @@ public data class YumeStrings_NetworkSettings_EbpfOptions(
     public val Title: String,
     public val LocalSectionTitle: String,
     public val LocalSectionSummary: String,
-    public val IsolateTetheringAndAdbTitle: String,
+    public val IsolateTetheringDnsTitle: String,
+    public val IsolateAdbTitle: String,
     public val BypassPrivateAddressTitle: String,
+    public val RoutingSectionTitle: String,
+    public val RoutingSectionSummary: String,
     public val BypassCnTitle: String,
     public val Ipv6Title: String,
     public val DnsSectionTitle: String,
     public val DnsSectionSummary: String,
+    public val DnsHijackConflictSummary: String,
     public val DnsModeTitle: String,
     public val DnsRespectPolicy: String,
     public val DnsHijack: String,
@@ -940,6 +944,8 @@ public data class YumeStrings_NetworkSettings_EbpfOptions(
     public val SharedInterfacesTitle: String,
     public val SharedExcludeSourceCidrTitle: String,
     public val SharedExcludeMacAddressTitle: String,
+    public val DisableOverrideNotice: String,
+    public val UnsetPlaceholder: String,
 )
 
 public data class YumeStrings_NetworkSettings_Kernel(

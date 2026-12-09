@@ -86,7 +86,8 @@ internal class BackupStoreAdapter(
                     tunFakeIpRange = networkSettings.tunFakeIpRange.value,
                     tunFakeIpRange6 = networkSettings.tunFakeIpRange6.value,
                     ebpfBypassCn = networkSettings.ebpfBypassCn.value,
-                    ebpfIsolateTetheringAndAdb = networkSettings.ebpfIsolateTetheringAndAdb.value,
+                    ebpfIsolateTetheringDns = networkSettings.ebpfIsolateTetheringDns.value,
+                    ebpfIsolateAdb = networkSettings.ebpfIsolateAdb.value,
                     ebpfBypassPrivateAddress = networkSettings.ebpfBypassPrivateAddress.value,
                     ebpfEnableIpv6 = networkSettings.ebpfEnableIpv6.value,
                     ebpfDnsMode = networkSettings.ebpfDnsMode.value,
@@ -215,7 +216,8 @@ internal class BackupStoreAdapter(
             networkSettings.tunFakeIpRange,
             networkSettings.tunFakeIpRange6,
             networkSettings.ebpfBypassCn,
-            networkSettings.ebpfIsolateTetheringAndAdb,
+            networkSettings.ebpfIsolateTetheringDns,
+            networkSettings.ebpfIsolateAdb,
             networkSettings.ebpfBypassPrivateAddress,
             networkSettings.ebpfEnableIpv6,
             networkSettings.ebpfDnsMode,
@@ -305,7 +307,8 @@ internal class BackupStoreAdapter(
         networkSettings.tunFakeIpRange.set(value.tunFakeIpRange)
         networkSettings.tunFakeIpRange6.set(value.tunFakeIpRange6)
         networkSettings.ebpfBypassCn.set(value.ebpfBypassCn)
-        networkSettings.ebpfIsolateTetheringAndAdb.set(value.ebpfIsolateTetheringAndAdb)
+        networkSettings.ebpfIsolateTetheringDns.set(value.ebpfIsolateTetheringDns)
+        networkSettings.ebpfIsolateAdb.set(value.ebpfIsolateAdb)
         networkSettings.ebpfBypassPrivateAddress.set(value.ebpfBypassPrivateAddress)
         networkSettings.ebpfEnableIpv6.set(value.ebpfEnableIpv6)
         networkSettings.ebpfDnsMode.set(value.ebpfDnsMode)

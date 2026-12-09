@@ -57,7 +57,6 @@ object EbpfOverride {
                 "bypass-private-address" to config.bypassPrivateAddress,
             )
 
-        val includeUids = config.includeUid.filter { it >= 0 }.distinct().sorted()
         val excludeUids =
             buildList {
                     if (config.isolateTetheringDns) {
@@ -71,6 +70,12 @@ object EbpfOverride {
                 .filter { it >= 0 }
                 .distinct()
                 .sorted()
+        val rawIncludeUids = config.includeUid.filter { it >= 0 }.distinct().sorted()
+        val excludeUidSet = excludeUids.toSet()
+        // Strip explicitly isolated UIDs (e.g. UID 2000 if com.android.shell was selected) from
+        // include-uid while preserving a non-empty whitelist so default-bypass never fails open.
+        val includeUids =
+            rawIncludeUids.filterNot { it in excludeUidSet }.ifEmpty { rawIncludeUids }
         val includeAndroidUsers = config.includeAndroidUser.filter { it >= 0 }.distinct().sorted()
 
         if (includeUids.isNotEmpty()) {

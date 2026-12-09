@@ -22,6 +22,7 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 
 import android.content.Context
 import com.github.yumeyucca.yumebox.core.model.EbpfConfig
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.data.store.MMKVProvider
@@ -121,18 +122,33 @@ class SessionRuntimeSpecFactory(
 
     private fun buildEbpfConfig(): EbpfConfig {
         val access = resolveUidAccessControl(failClosedEmptyAcceptSelected = true)
+        val dnsMode = networkSettings.ebpfDnsMode.value
+        // Under AcceptSelected (whitelist) + respect_policy, Android's system DNS resolver `netd`
+        // (UID 0) would be bypassed unless explicitly included, leaking libc getaddrinfo() queries
+        // for whitelisted apps to carrier DNS. Keep UID 0 included when at least one non-self app
+        // is selected, while UID 1052 (dnsmasq tethering) and UID 2000 (adbd/shell) remain isolated.
+        val includeUid =
+            if (
+                store.accessControlMode == AccessControlMode.AcceptSelected &&
+                    dnsMode == EbpfDnsMode.RespectPolicy &&
+                    access.includeUid.any { it != context.applicationInfo.uid }
+            ) {
+                (listOf(EbpfConfig.UID_NETD_ROOT) + access.includeUid).distinct().sorted()
+            } else {
+                access.includeUid
+            }
         return EbpfConfig(
             enableShared = networkSettings.ebpfEnableShared.value,
             sharedInterfaces = networkSettings.ebpfSharedInterfaces.value,
             sharedExcludeSourceCidr = networkSettings.ebpfSharedExcludeSourceCidr.value,
             sharedExcludeMacAddress = networkSettings.ebpfSharedExcludeMacAddress.value,
-            dnsMode = networkSettings.ebpfDnsMode.value,
+            dnsMode = dnsMode,
             enableIpv6 = networkSettings.ebpfEnableIpv6.value,
             bypassPrivateAddress = networkSettings.ebpfBypassPrivateAddress.value,
             bypassCn = store.ebpfBypassCn,
             isolateTetheringDns = networkSettings.ebpfIsolateTetheringDns.value,
             isolateAdb = networkSettings.ebpfIsolateAdb.value,
-            includeUid = access.includeUid,
+            includeUid = includeUid,
             excludeUid = access.excludeUid,
             includeAndroidUser = access.includeAndroidUser,
         )

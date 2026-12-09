@@ -68,6 +68,14 @@ data class EbpfConfig(
     val includeAndroidUser: List<Int> = emptyList(),
 ) {
     companion object {
+        /**
+         * AOSP `AID_ROOT`: Android's system DNS resolver daemon (`netd`) issues upstream port-53
+         * queries as UID 0 on behalf of apps calling `getaddrinfo()`. In `AcceptSelected` whitelist
+         * mode with `local.dns-mode: respect_policy`, UID 0 must stay included so selected apps do
+         * not leak DNS to the carrier resolver, while `UID_DNS_TETHER` (1052) stays isolated.
+         */
+        const val UID_NETD_ROOT: Int = 0
+
         /** AOSP `AID_DNS_TETHER`: Android tethering `dnsmasq` daemon. */
         const val UID_DNS_TETHER: Int = 1052
 

@@ -249,7 +249,7 @@ jobs:
 
           ### 合并前核对清单
           - [ ] \`Pull Request\` / \`Override & Architecture Tests\` 检查全绿
-          - [ ] \`Nightly\` (\`pre-release\`) 产物验证无回归
+          - [ ] \`Nightly\` (\`fork-nightly\`) 产物验证无回归
           - [ ] 确认 \`KernelManager.INDEX_URL\` 仍指向 \`YumeYucca/Kernel-Builder\` 且零密钥入库
           - [ ] 人工审核后点击 **Merge pull request** 合并入 \`Moe\`，再按需触发主分支 **Release**
           EOF

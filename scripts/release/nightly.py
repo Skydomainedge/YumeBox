@@ -9,9 +9,9 @@ import sys
 import tempfile
 from time import sleep
 
-from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, release_files
+from assets import NIGHTLY_TAG, check_files, digest, download_catalog, download_targets, nightly_tag, release_files
 from ci.openwrt_targets import common_target
-from plan import NIGHTLY_NOTES
+from plan import NIGHTLY_NOTES, nightly_notes
 from version import resolve
 
 
@@ -35,7 +35,7 @@ def api(path, method='GET', **fields):
 
 def find_release():
     # gh release view also finds an unpublished draft left by an interrupted first upload.
-    args = ['gh', 'release', 'view', NIGHTLY_TAG, '--json', 'databaseId']
+    args = ['gh', 'release', 'view', nightly_tag(), '--json', 'databaseId']
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode:
         if result.stderr.strip() != 'release not found':
@@ -46,7 +46,7 @@ def find_release():
 
 def managed_builds(release):
     body = release['body'] or ''
-    if (release['tag_name'] != NIGHTLY_TAG or not release['prerelease'] or release.get('immutable')
+    if (release['tag_name'] != nightly_tag() or not release['prerelease'] or release.get('immutable')
             or MARKER not in body or not body.rstrip().endswith(' -->')):
         raise ValueError('Refusing to modify an unmanaged or immutable release')
     builds = json.loads(body.rsplit(MARKER, 1)[1].rstrip()[:-4])
@@ -103,7 +103,7 @@ def delete(asset):
 
 
 def upload(paths):
-    subprocess.run(['gh', 'release', 'upload', NIGHTLY_TAG, *paths], check=True)
+    subprocess.run(['gh', 'release', 'upload', nightly_tag(), *paths], check=True)
 
 
 def inventory(builds):
@@ -227,9 +227,9 @@ def select(builds, version, scope, commit, hashes, *, openwrt_full):
     return selected
 
 
-def notes(builds):
+def notes(builds, repo=None, tag=None):
     records = json.dumps(builds, separators=(',', ':'))
-    return f'{NIGHTLY_NOTES}\n\n{MARKER}{records} -->'
+    return f'{nightly_notes(repo, tag)}\n\n{MARKER}{records} -->'
 
 
 def stage(folder, release_id, changed, expected, sums):
@@ -250,9 +250,11 @@ def stage(folder, release_id, changed, expected, sums):
     return {name: staged[name + '.next'] for name in pointers}
 
 
-def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_catalog=None):
+def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_catalog=None, allow_partial=False):
     if version['channel'] != 'nightly' or version['suffix'] != 'n.' + commit[:8]:
         raise ValueError('Expected a Nightly build of the checked-out commit')
+    tag = nightly_tag()
+    release_name = 'YumeBox Nightly' if tag == NIGHTLY_TAG else 'YumeBox Fork Nightly'
     names = release_files(version, scope, openwrt_full=openwrt_full)
     check_files(folder, names + ['SHA256SUMS'])
     lines = (folder / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
@@ -261,12 +263,12 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         raise ValueError('Unexpected Nightly checksum inventory')
     release = find_release()
     if not release:
-        if scope != 'all':
+        if scope != 'all' and not allow_partial:
             raise ValueError('First Nightly requires all platforms')
-        release = api('releases', 'POST', tag_name=NIGHTLY_TAG, name='YumeBox Nightly', draft=True,
+        release = api('releases', 'POST', tag_name=tag, name=release_name, draft=True,
                       prerelease=True, target_commitish=commit, body=MARKER + '{} -->')
     builds = managed_builds(release)
-    if scope != 'all' and (release['draft'] or not complete(builds)):
+    if not allow_partial and scope != 'all' and (release['draft'] or not complete(builds)):
         raise ValueError('Nightly inventory changed; rerun with all platforms')
     release_id = release['id']
     original, old_sums = inventory(builds)
@@ -280,7 +282,7 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
         if apk:
             builds['previous_android'] = {**previous, 'files': apk}
     builds.update(changed)
-    if not complete(builds):
+    if not allow_partial and not complete(builds):
         raise ValueError('Incomplete Nightly inventory; a newer full build is required')
     migrate = 'retired_downloads' in builds or (website_catalog is None and bool(keep))
     if website_catalog is not None:
@@ -314,6 +316,8 @@ def publish(folder, version, scope, commit, repo, *, openwrt_full=True, website_
 
 
 def finish_release(folder, release, builds, changed, before, remote, repo, website_catalog, migrate, *, refresh=False):
+    tag = nightly_tag()
+    release_name = 'YumeBox Nightly' if tag == NIGHTLY_TAG else 'YumeBox Fork Nightly'
     release_id, body = release['id'], release['body']
     expected, sums = inventory(builds)
     keep = builds.get('pending_cleanup', {}).get('remove', {})
@@ -328,9 +332,9 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
                     rename(remote[name], name + '.previous')
                 rename(asset, name)
             verify(assets(release_id), expected)
-            updated = api(f'releases/{release_id}', 'PATCH', body=notes(builds), draft=False,
-                          prerelease=True, make_latest='false', target_commitish=newest['sha'])
-            if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != NIGHTLY_TAG
+            updated = api(f'releases/{release_id}', 'PATCH', name=release_name, body=notes(builds, repo, tag),
+                          draft=False, prerelease=True, make_latest='false', target_commitish=newest['sha'])
+            if (updated['draft'] or not updated['prerelease'] or updated['tag_name'] != tag
                     or updated['body'] == body):
                 raise ValueError('Nightly must be a published pre-release with the updated inventory')
         except (OSError, ValueError, subprocess.CalledProcessError):
@@ -339,10 +343,10 @@ def finish_release(folder, release, builds, changed, before, remote, repo, websi
             if current['body'] == body:
                 reconcile(assets(release_id), before, keep=keep)
             raise
-    if not refresh and api(f'git/ref/tags/{NIGHTLY_TAG}')['object']['sha'] != newest['sha']:
-        api(f'git/refs/tags/{NIGHTLY_TAG}', 'PATCH', sha=newest['sha'], force=True)
+    if not refresh and api(f'git/ref/tags/{tag}')['object']['sha'] != newest['sha']:
+        api(f'git/refs/tags/{tag}', 'PATCH', sha=newest['sha'], force=True)
     if 'latest.json' in expected:
-        url = f'https://github.com/{repo}/releases/download/{NIGHTLY_TAG}/latest.json'
+        url = f'https://github.com/{repo}/releases/download/{tag}/latest.json'
         data = subprocess.check_output(['curl', '-fsSL', '--retry', '5', '--retry-all-errors', url])
         if hashlib.sha256(data).hexdigest() != expected['latest.json']:
             raise ValueError('Published Android manifest differs from the verified asset')
@@ -361,7 +365,7 @@ def public_catalog(repo, builds, published):
     active.add('SHA256SUMS')
     sizes = {name: published[name]['size'] for name in active}
     digests = {name: published[name]['digest'].removeprefix('sha256:') for name in active}
-    return download_catalog(repo, NIGHTLY_TAG, downloads, sizes, digests)
+    return download_catalog(repo, nightly_tag(), downloads, sizes, digests)
 
 
 def refresh_catalog(repo, path):
@@ -380,6 +384,8 @@ def refresh_catalog(repo, path):
 
 
 def wait_for_catalog(catalog):
+    if nightly_tag() != NIGHTLY_TAG:
+        raise ValueError('Refusing to query upstream Nightly catalog for an isolated fork tag')
     url = 'https://update.yumebox.yumeyuka.moe/api/downloads?channel=nightly'
     for attempt in range(40):
         if attempt:
@@ -433,6 +439,7 @@ if __name__ == '__main__':
     scope = publish(Path('publish'), json.loads(os.environ['YUME_VERSION']), os.environ['BUILD_SCOPE'],
                     os.environ['GITHUB_SHA'], os.environ['GITHUB_REPOSITORY'],
                     openwrt_full=os.getenv('OPENWRT_FULL', 'true') == 'true',
-                    website_catalog=Path(catalog) if catalog else None)
+                    website_catalog=Path(catalog) if catalog else None,
+                    allow_partial=os.getenv('NIGHTLY_ALLOW_PARTIAL', 'false').lower() == 'true')
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
         print(f'notify_scope={scope}', file=output)

@@ -150,6 +150,8 @@ jobs:
       YUME_VERSION: ${{ needs.packages.outputs.version }}
       BUILD_SCOPE: ${{ inputs.android_only && 'android' || needs.changes.outputs.scope }}
       OPENWRT_FULL: ${{ needs.changes.outputs.openwrt_full }}
+      NIGHTLY_TAG: ${{ github.repository == 'YumeYucca/YumeBox' && 'pre-release' || (vars.FORK_NIGHTLY_TAG || 'fork-nightly') }}
+      NIGHTLY_ALLOW_PARTIAL: ${{ github.repository != 'YumeYucca/YumeBox' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -164,45 +166,12 @@ jobs:
         run: |
           python3 scripts/release/assets.py release
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
-      - name: Roll selected platforms into the shared Nightly pre-release (upstream / full fork)
+      - name: Roll selected platforms into the Nightly pre-release (isolated tag on fork)
         id: publish
-        if: github.repository == 'YumeYucca/YumeBox' || (inputs.android_only != true && env.BUILD_SCOPE == 'all')
         env:
           GH_TOKEN: ${{ github.token }}
           DOWNLOAD_CATALOG_PATH: ${{ github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != '' && 'download-catalog.json' || '' }}
         run: python3 scripts/release/nightly.py
-      - name: Publish fork Nightly pre-release (incremental or Android-only)
-        if: github.repository != 'YumeYucca/YumeBox' && (inputs.android_only == true || env.BUILD_SCOPE != 'all')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Use upstream nightly.py when a complete Nightly inventory already exists on the fork;
-          # otherwise publish/update the fork's `pre-release` directly for the built platform subset.
-          if python3 -c "import sys; sys.path.insert(0, 'scripts/release'); import nightly; sys.exit(0 if nightly.ready_for_increment() else 1)"; then
-            python3 scripts/release/nightly.py
-            exit 0
-          fi
-
-          tag="pre-release"
-          notes=$(cat <<EOF
-          ## YumeBox Fork Nightly (\`${GITHUB_REF_NAME}\` @ \`${GITHUB_SHA:0:8}\`)
-
-          - Scope: \`${BUILD_SCOPE}\`
-          - Built from: \`${GITHUB_REPOSITORY}\` (\`${GITHUB_REF_NAME}\`)
-          - Verification: \`SHA256SUMS\`${BUILD_SCOPE:+ (Android manifest: \`latest.json\` when present)}
-
-          _Nightly pre-release build. Main branch \`Moe\` remains manual-merge only._
-          EOF
-          )
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" publish/* --clobber
-            gh release edit "$tag" --title "YumeBox Nightly" --notes "$notes" --prerelease --target "$GITHUB_SHA"
-          else
-            gh release create "$tag" publish/* --title "YumeBox Nightly" --notes "$notes" --prerelease --target "$GITHUB_SHA"
-          fi
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true || true
-          echo "Published fork Nightly ($BUILD_SCOPE) to tag \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/publish-download-catalog
         if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != ''
         with:

@@ -6,8 +6,8 @@ from pathlib import Path
 import re
 import sys
 
-from assets import (check_files, digest, download_catalog, download_targets, release_files,
-                    release_groups, release_tag, verification_files)
+from assets import (NIGHTLY_TAG, check_files, digest, download_catalog, download_targets,
+                    nightly_tag, release_files, release_groups, release_tag, verification_files)
 from version import current
 
 
@@ -19,6 +19,31 @@ NIGHTLY_NOTES = (
     'automatically recommends the right installer for your device.**'
     '\n\n_Nightly builds may be unstable. Use with caution._'
 )
+
+
+def nightly_notes(repo=None, tag=None):
+    """Render Nightly release notes. Isolated fork tags never link to upstream's download portal."""
+    resolved_tag = nightly_tag(tag)
+    resolved_repo = (repo if repo is not None else os.getenv('GITHUB_REPOSITORY', '')).strip()
+    if resolved_tag == NIGHTLY_TAG and os.getenv('YUME_FORK_NIGHTLY', '').lower() != 'true':
+        return NIGHTLY_NOTES
+    repo_label = resolved_repo or 'this fork'
+    links = ''
+    if resolved_repo:
+        base = f'https://github.com/{resolved_repo}/releases'
+        links = (
+            f'- Release page: [`{resolved_repo}` `{resolved_tag}`]({base}/tag/{resolved_tag})\n'
+            f'- Verification: [SHA256SUMS]({base}/download/{resolved_tag}/SHA256SUMS) · '
+            f'[Android manifest (`latest.json`)]({base}/download/{resolved_tag}/latest.json)\n'
+        )
+    return (
+        f'## YumeBox Fork Nightly (`{resolved_tag}`)\n\n'
+        f'- Independent fork pre-release channel for `{repo_label}` '
+        f'(isolated from upstream `YumeYucca/YumeBox` `pre-release` and `yumebox.yumeyuka.moe`).\n'
+        f'- In-app auto-update is disabled (circuit-broken) on fork builds.\n'
+        f'{links}'
+        '\n_Fork Nightly builds may be unstable. Main branch `Moe` remains manual-merge only._'
+    )
 
 
 def check_stable_upgrade(version, tag, previous_code=None):
@@ -51,7 +76,7 @@ def report(version, *, links=False, scope='all', openwrt_full=True):
     nightly = version.get('channel') == 'nightly'
     if links:
         if nightly:
-            return NIGHTLY_NOTES + '\n'
+            return nightly_notes() + '\n'
         repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
         lines = stable_download_links(tag)
         lines += ['', f"{tag} · Build {version['code']}"]

@@ -114,7 +114,7 @@ fun packageApplication(arguments: Array<String>) {
         else "package${variant.replaceFirstChar(Char::uppercaseChar)}"
     val command =
         (if (System.getProperty("os.name").startsWith("Windows"))
-            listOf("cmd.exe", "/d", "/c", root.resolve("gradlew.bat").path)
+            listOf("cmd.exe", "/d", "/c", "gradlew.bat")
         else listOf("sh", root.resolve("gradlew").path)) +
             listOf(task, "--no-daemon") +
             options.filterKeys { it != "module" && it != "build-type" }.map { (key, value) -> "-P$key=$value" } +

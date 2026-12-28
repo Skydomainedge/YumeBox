@@ -25,6 +25,12 @@ DOWNLOAD_MANIFEST = 'download-manifest.json'
 NIGHTLY_TAG = 'pre-release'
 
 
+def nightly_tag(tag=None):
+    """Resolve the Nightly pre-release tag; forks override NIGHTLY_TAG to stay isolated from upstream."""
+    value = (tag if tag is not None else os.environ.get('NIGHTLY_TAG', '')).strip()
+    return value or NIGHTLY_TAG
+
+
 def apk_name(version):
     return f'YumeBox-android-v{artifact_version(version)}.apk'
 
@@ -95,8 +101,8 @@ def telegram_files(version, scope):
     return selected
 
 
-def release_tag(version):
-    return NIGHTLY_TAG if version.get('channel') == 'nightly' else 'v' + version['name']
+def release_tag(version, *, tag=None):
+    return nightly_tag(tag) if version.get('channel') == 'nightly' else 'v' + version['name']
 
 
 def download_targets(version, scope='all', *, openwrt_full=True):

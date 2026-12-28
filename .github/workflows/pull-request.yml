@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   dependencies:
+    if: github.repository == 'YumeYucca/YumeBox' || vars.ENABLE_DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -20,8 +21,34 @@ jobs:
           persist-credentials: false
       - uses: actions/dependency-review-action@v5.0.1
 
+  override-tests:
+    name: Override & Architecture Tests
+    if: contains(fromJSON('["Yume","Moe","Dev","ci-Build"]'), github.base_ref)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: override/yaml/go.mod
+          cache: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: nightly-2026-12-27
+      - name: Check Android architecture and release invariants
+        run: |
+          python3 scripts/android/check_architecture.py
+          python3 scripts/release/test_release.py
+      - name: Run Go override YAML tests
+        working-directory: override/yaml
+        run: go test ./...
+      - name: Run Rust override compiler & eBPF dedup tests
+        run: cargo test --manifest-path override/rust/Cargo.toml
+
   changes:
-    if: contains(fromJSON('["Yume","Moe","Dev"]'), github.base_ref)
+    if: contains(fromJSON('["Yume","Moe","Dev","ci-Build"]'), github.base_ref)
     uses: ./.github/workflows/reusable-changes.yml
     permissions:
       contents: read

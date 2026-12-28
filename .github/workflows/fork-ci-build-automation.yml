@@ -1,0 +1,267 @@
+name: Fork ci-Build Automation
+
+# Mirrors upstream PR validation on personal forks (`Skydomainedge/YumeBox`):
+# 1. Working branches (`fix/**`, `feat/**`, `chore/**`, `refactor/**`, `ci/**`, `sync/**`)
+#    automatically verify, open/update a PR into `ci-Build`, and merge into `ci-Build` on green.
+# 2. Manual/Dependabot PRs targeting `ci-Build` auto-merge after `Pull Request` CI succeeds.
+# 3. Any push to `ci-Build` opens/updates a rolling PR `ci-Build -> Moe`, NEVER auto-merging `Moe`.
+#    Main branch `Moe` MUST ALWAYS be merged manually.
+
+on:
+  push:
+    branches:
+      - ci-Build
+      - 'fix/**'
+      - 'feat/**'
+      - 'chore/**'
+      - 'refactor/**'
+      - 'ci/**'
+      - 'sync/**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'website/**'
+      - 'analytics/**'
+  workflow_run:
+    workflows: ['Pull Request']
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: read
+  actions: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Track A: Verify pushed feature/fix/sync branch, then auto-PR & merge -> ci-Build
+  # ---------------------------------------------------------------------------
+  verify-override:
+    name: Verify · Override & Architecture
+    if: >-
+      github.event_name == 'push' &&
+      github.repository != 'YumeYucca/YumeBox' &&
+      github.ref != 'refs/heads/Moe' &&
+      github.ref != 'refs/heads/ci-Build'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: override/yaml/go.mod
+          cache: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: nightly-2026-12-27
+      - name: Check Android architecture and release invariants
+        run: |
+          python3 scripts/android/check_architecture.py
+          python3 scripts/release/test_release.py
+      - name: Run Go override YAML tests
+        working-directory: override/yaml
+        run: go test ./...
+      - name: Run Rust override compiler & eBPF dedup tests
+        run: cargo test --manifest-path override/rust/Cargo.toml
+
+  changes:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository != 'YumeYucca/YumeBox' &&
+      github.ref != 'refs/heads/Moe' &&
+      github.ref != 'refs/heads/ci-Build'
+    uses: ./.github/workflows/reusable-changes.yml
+    permissions:
+      contents: read
+      actions: read
+
+  packages:
+    name: Verify · Build
+    needs: [verify-override, changes]
+    if: needs.changes.outputs.scope != 'none'
+    uses: ./.github/workflows/reusable-package.yml
+    with:
+      channel: pr
+      scope: ${{ needs.changes.outputs.scope }}
+    secrets: inherit
+
+  auto-pr-and-merge-ci-build:
+    name: Auto-PR & Merge -> ci-Build
+    needs: [verify-override, changes, packages]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' &&
+      github.repository != 'YumeYucca/YumeBox' &&
+      github.ref != 'refs/heads/Moe' &&
+      github.ref != 'refs/heads/ci-Build' &&
+      needs.verify-override.result == 'success' &&
+      contains(fromJSON('["success","skipped"]'), needs.packages.result)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    concurrency:
+      group: fork-auto-merge-ci-build
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Create/update PR and merge into ci-Build (never Moe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.ref_name }}
+          TARGET_BRANCH: ci-Build
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET_BRANCH" == "Moe" ]]; then
+            echo "::error::Refusing to auto-merge into protected main branch Moe"
+            exit 1
+          fi
+          git fetch origin "$TARGET_BRANCH"
+          ahead=$(git rev-list --count "origin/$TARGET_BRANCH..HEAD")
+          if [[ "$ahead" -eq 0 ]]; then
+            echo "Branch $HEAD_BRANCH has no commits ahead of $TARGET_BRANCH; nothing to merge."
+            exit 0
+          fi
+
+          gh label create "auto-merge:ci-Build" --color "0E8A16" \
+            --description "Verified PR automatically merged into ci-Build (never Moe)" --force
+
+          pr_number=$(gh pr list --state open --base "$TARGET_BRANCH" --head "$HEAD_BRANCH" \
+            --json number --jq '.[0].number // ""')
+          if [[ -z "$pr_number" ]]; then
+            title="chore(ci-Build): auto-integrate $HEAD_BRANCH"
+            body=$(printf 'Automated integration PR from `%s` into `%s` after green CI verification.\n\n- Workflow run: %s\n- Main branch `Moe` remains **manual-merge only**.' \
+              "$HEAD_BRANCH" "$TARGET_BRANCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+            pr_url=$(gh pr create --base "$TARGET_BRANCH" --head "$HEAD_BRANCH" \
+              --title "$title" --body "$body" --label "auto-merge:ci-Build")
+            pr_number=${pr_url##*/}
+          fi
+
+          base_ref=$(gh pr view "$pr_number" --json baseRefName --jq '.baseRefName')
+          if [[ "$base_ref" != "ci-Build" ]]; then
+            echo "::error::PR #$pr_number targets $base_ref instead of ci-Build; refusing auto-merge."
+            exit 1
+          fi
+
+          merge_flag="--squash"
+          if [[ "$HEAD_BRANCH" == sync/* ]]; then
+            merge_flag="--merge"
+          fi
+          gh pr merge "$pr_number" "$merge_flag" --delete-branch=false
+          echo "Merged PR #$pr_number ($HEAD_BRANCH -> ci-Build)" >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Track B: Auto-merge human/Dependabot PRs targeting ci-Build after PR CI passes
+  # ---------------------------------------------------------------------------
+  auto-merge-pr-into-ci-build:
+    name: Auto-Merge Verified PR -> ci-Build
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.repository != 'YumeYucca/YumeBox' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    concurrency:
+      group: fork-auto-merge-ci-build
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge verified PRs whose base is strictly ci-Build (never Moe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          prs=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls" \
+            --jq '.[] | select(.state == "open" and .draft == false and .base.ref == "ci-Build" and .head.repo.full_name == env.GITHUB_REPOSITORY) | .number')
+          if [[ -z "$prs" ]]; then
+            echo "No eligible open non-draft PR targeting ci-Build for $HEAD_SHA (Moe PRs are always skipped)."
+            exit 0
+          fi
+          for pr in $prs; do
+            base_ref=$(gh pr view "$pr" --json baseRefName --jq '.baseRefName')
+            if [[ "$base_ref" != "ci-Build" ]]; then
+              echo "::error::Refusing to auto-merge PR #$pr targeting $base_ref"
+              exit 1
+            fi
+            head_ref=$(gh pr view "$pr" --json headRefName --jq '.headRefName')
+            merge_flag="--squash"
+            if [[ "$head_ref" == sync/* ]]; then
+              merge_flag="--merge"
+            fi
+            gh pr merge "$pr" "$merge_flag" --delete-branch=false
+            echo "Auto-merged PR #$pr ($head_ref -> ci-Build)" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # ---------------------------------------------------------------------------
+  # Track C: Promote ci-Build -> Moe via rolling PR (MANUAL MERGE ONLY)
+  # ---------------------------------------------------------------------------
+  promote-ci-build-to-moe:
+    name: Open/Update Manual-Merge PR (ci-Build -> Moe)
+    if: >-
+      github.event_name == 'push' &&
+      github.repository != 'YumeYucca/YumeBox' &&
+      github.ref == 'refs/heads/ci-Build'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    concurrency:
+      group: fork-promote-moe-pr
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Open or update rolling PR into Moe (never auto-merge)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin Moe
+          ahead=$(git rev-list --count origin/Moe..HEAD)
+          if [[ "$ahead" -eq 0 ]]; then
+            echo "ci-Build has no commits ahead of Moe."
+            exit 0
+          fi
+
+          gh label create "manual-merge-only" --color "D93F0B" \
+            --description "Main branch Moe requires manual human review and merge" --force
+
+          commits=$(git log --oneline -n 30 origin/Moe..HEAD | sed 's/^/- /')
+          body=$(cat <<EOF
+          > [!IMPORTANT]
+          > **主分支 \`Moe\` 仅允许手动合并（Manual Merge Only）** — 自动化工作流永不对 \`Moe\` 执行 \`merge\` 或启用 \`auto-merge\`。
+
+          ### 本次待人工审核并入 \`Moe\` 的提交（共 ${ahead} 个）
+
+          ${commits}
+
+          ### 合并前核对清单
+          - [ ] \`Pull Request\` / \`Override & Architecture Tests\` 检查全绿
+          - [ ] \`Nightly\` (\`fork-nightly\`) 产物验证无回归
+          - [ ] 确认 \`KernelManager.INDEX_URL\` 仍指向 \`YumeYucca/Kernel-Builder\` 且零密钥入库
+          - [ ] 人工审核后点击 **Merge pull request** 合并入 \`Moe\`，再按需触发主分支 **Release**
+          EOF
+          )
+
+          pr_number=$(gh pr list --state open --base Moe --head ci-Build --json number --jq '.[0].number // ""')
+          if [[ -n "$pr_number" ]]; then
+            gh pr edit "$pr_number" --body "$body" --add-label "manual-merge-only"
+            echo "Updated manual-merge PR #$pr_number (ci-Build -> Moe)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            pr_url=$(gh pr create --base Moe --head ci-Build \
+              --title "chore(ci-Build): promote verified changes to Moe (manual merge only)" \
+              --body "$body" --label "manual-merge-only")
+            echo "Opened manual-merge PR $pr_url (ci-Build -> Moe)" >> "$GITHUB_STEP_SUMMARY"
+          fi

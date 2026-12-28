@@ -160,3 +160,164 @@ fn only_explicit_yaml_and_js_changes_are_applied() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn ebpf_cn_override_preserves_profile_providers_and_listeners() {
+    let dir = temp_dir("compiler-test-ebpf-cn-merge");
+    let path = dir.join("config.yaml");
+    std::fs::write(
+        &path,
+        r#"
+mode: rule
+tun:
+  enable: true
+  stack: gvisor
+  auto-route: true
+listeners:
+  - name: existing-in
+    type: mixed
+    port: 7890
+rules:
+  - RULE-SET,hijacking,REJECT,no-resolve
+rule-providers:
+  hijacking:
+    type: inline
+    behavior: domain
+    payload:
+      - '+.example.com'
+"#,
+    )
+    .unwrap();
+    let override_path = dir.join("__ebpf_cn_override__.yaml");
+    std::fs::write(
+        &override_path,
+        r#"
+tun-merge:
+  enable: false
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: local
+    bypass-rule-set:
+      - CN-IP
+    local:
+      dns-mode: respect_policy
+      ipv6: true
+      bypass-private-address: true
+      exclude-uid:
+        - 1052
+        - 2000
+rule-providers-merge:
+  CN-IP:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    interval: 86400
+    path: ./providers/rules/cn-ip.mrs
+    url: https://github.com/MetaCubeX/meta-rules-dat/raw/meta/geo/geoip/cn.mrs
+"#,
+    )
+    .unwrap();
+
+    let mut request = test_request(&dir, &path);
+    request.overrides = vec![override_spec(&override_path, "yaml")];
+    let result = r#override::compile_request(request, false).expect("compile should succeed");
+    assert!(result.success, "compile failed: {:?}", result.error);
+    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
+
+    let providers = root["rule-providers"].as_object().expect("rule providers object");
+    assert!(providers.contains_key("hijacking"));
+    assert!(providers.contains_key("CN-IP"));
+
+    let listeners = root["listeners"].as_array().expect("listeners array");
+    assert!(listeners.iter().any(|listener| listener["name"] == "existing-in"));
+    let ebpf_listener = listeners
+        .iter()
+        .find(|listener| listener["name"] == "ebpf-in")
+        .expect("ebpf-in listener");
+    assert_eq!(ebpf_listener["mode"], "local");
+    assert_eq!(ebpf_listener["local"]["dns-mode"], "respect_policy");
+    assert_eq!(ebpf_listener["local"]["bypass-private-address"], true);
+    assert_eq!(ebpf_listener["local"]["exclude-uid"], serde_json::json!([1052, 2000]));
+    assert!(ebpf_listener.get("shared").is_none());
+    assert_eq!(root["tun"]["enable"], false);
+    assert_eq!(root["tun"]["stack"], "gvisor");
+    assert_eq!(root["tun"]["auto-route"], true);
+    assert_eq!(
+        root["rules"][0],
+        JsonValue::String("RULE-SET,hijacking,REJECT,no-resolve".to_string())
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ebpf_named_listener_override_deduplicates_by_name() {
+    let dir = temp_dir("compiler-test-ebpf-listener-dedup");
+    let path = dir.join("config.yaml");
+    std::fs::write(
+        &path,
+        r#"
+mode: rule
+listeners:
+  - name: existing-in
+    type: mixed
+    port: 7890
+"#,
+    )
+    .unwrap();
+    let builtin_path = dir.join("__ebpf_cn_override__.yaml");
+    std::fs::write(
+        &builtin_path,
+        r#"
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: local
+    local:
+      dns-mode: respect_policy
+      exclude-uid: [1052, 2000]
+"#,
+    )
+    .unwrap();
+    let user_path = dir.join("user_ebpf.yaml");
+    std::fs::write(
+        &user_path,
+        r#"
+listeners+:
+  - name: ebpf-in
+    type: ebpf
+    mode: hybrid
+    local:
+      dns-mode: respect_policy
+      exclude-uid: [1052, 2000]
+    shared:
+      interface: [rndis0]
+      dns-mode: respect_policy
+"#,
+    )
+    .unwrap();
+
+    let mut request = test_request(&dir, &path);
+    request.overrides = vec![
+        override_spec(&builtin_path, "yaml"),
+        override_spec(&user_path, "yaml"),
+    ];
+    let result = r#override::compile_request(request, false).expect("compile should succeed");
+    assert!(result.success, "compile failed: {:?}", result.error);
+    let root: JsonValue = serde_yaml::from_str(&result.final_yaml).expect("parse final yaml");
+
+    let listeners = root["listeners"].as_array().expect("listeners array");
+    let ebpf_listeners: Vec<&JsonValue> = listeners
+        .iter()
+        .filter(|listener| listener["name"] == "ebpf-in")
+        .collect();
+    assert_eq!(ebpf_listeners.len(), 1, "ebpf-in must deduplicate by name");
+    assert_eq!(ebpf_listeners[0]["mode"], "hybrid");
+    assert_eq!(
+        ebpf_listeners[0]["shared"]["interface"],
+        serde_json::json!(["rndis0"])
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

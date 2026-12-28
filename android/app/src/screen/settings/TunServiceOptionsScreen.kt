@@ -159,16 +159,20 @@ internal fun TextInputArrowItem(
     value: String,
     keyboardType: KeyboardType,
     onConfirm: (String) -> Unit,
+    enabled: Boolean = true,
+    emptyPlaceholder: String? = null,
 ) {
     val showDialog = remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val displayText = value.ifEmpty { emptyPlaceholder.orEmpty() }
 
     AppSettingsItem(
         title = title,
+        enabled = enabled,
         endActions = {
             AppText(
-                text = value,
+                text = displayText,
                 color = AppTheme.scheme.secondaryContent,
                 textAlign = TextAlign.End,
                 maxLines = 1,

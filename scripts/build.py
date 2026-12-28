@@ -51,7 +51,8 @@ def android(args):
     ]
     if args.channel:
         update = 'pre' if args.channel == 'nightly' else args.channel
-        repo = os.getenv('GITHUB_REPOSITORY', 'YumeYucca/YumeBox')
+        repo = os.getenv('GITHUB_REPOSITORY', '').strip()
+        # Only official upstream CI builds enable in-app updates; fork and local builds stay circuit-broken.
         base = 'https://update.yumebox.yumeyuka.moe' if args.channel != 'pr' and repo == 'YumeYucca/YumeBox' else ''
         options.extend(['-Pupdate.channel=' + update, '-Pupdate.baseUrl=' + base,
                         '-Papk.output.tail=v' + artifact_version(version)])

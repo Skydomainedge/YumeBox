@@ -72,9 +72,25 @@ jobs:
           KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           umask 077
-          printf '%s' "${STORE:?Missing keystore}" | base64 -d > release.keystore
-          printf 'keystore.path=release.keystore\nkeystore.password=%s\nkey.alias=%s\nkey.password=%s\n' \
-            "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}" > signing.properties
+          if [[ -n "$STORE" ]]; then
+            printf '%s' "$STORE" | base64 -d > release.keystore
+            printf 'keystore.path=release.keystore\nkeystore.password=%s\nkey.alias=%s\nkey.password=%s\n' \
+              "${STORE_PASSWORD:?Missing SIGNING_STORE_PASSWORD}" \
+              "${KEY_ALIAS:?Missing SIGNING_KEY_ALIAS}" \
+              "${KEY_PASSWORD:?Missing SIGNING_KEY_PASSWORD}" > signing.properties
+          elif [[ "$GITHUB_REPOSITORY" != "YumeYucca/YumeBox" && "$CHANNEL" == "nightly" ]]; then
+            echo "::warning::SIGNING_KEYSTORE_BASE64 not set; generating ephemeral PKCS12 keystore for Fork Nightly. Set SIGNING_KEYSTORE_BASE64, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD in repo Secrets for consistent upgrade signing."
+            ephemeral_pass="yumebox-fork-nightly"
+            keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore \
+              -alias yumebox-nightly -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass "$ephemeral_pass" -keypass "$ephemeral_pass" \
+              -dname "CN=YumeBox Fork Nightly, OU=CI, O=Skydomainedge, C=US"
+            printf 'keystore.path=release.keystore\nkeystore.password=%s\nkey.alias=yumebox-nightly\nkey.password=%s\n' \
+              "$ephemeral_pass" "$ephemeral_pass" > signing.properties
+          else
+            echo "::error::Missing SIGNING_KEYSTORE_BASE64 (and SIGNING_STORE_PASSWORD / SIGNING_KEY_ALIAS / SIGNING_KEY_PASSWORD) required for signed $CHANNEL builds."
+            exit 1
+          fi
       - name: Build APK
         run: |
           args=(--prepared --channel "$CHANNEL")

@@ -2,7 +2,7 @@ name: Nightly
 
 on:
   push:
-    branches: [Yume, Moe, Dev]
+    branches: [Yume, Moe, Dev, ci-Build]
     paths-ignore: ['**.md', 'docs/**', 'website/**', 'analytics/**', '.gitignore']
   schedule:
     - cron: '0 18 * * *' # 02:00 Asia/Shanghai
@@ -10,6 +10,10 @@ on:
     inputs:
       macos_only:
         description: Build and verify macOS packages without publishing or notifying
+        type: boolean
+        default: false
+      android_only:
+        description: Build and publish Android Nightly APK only (fast fork Nightly)
         type: boolean
         default: false
       openwrt_full:
@@ -42,23 +46,23 @@ jobs:
   packages:
     name: CI
     needs: changes
-    if: needs.changes.outputs.scope != 'none'
+    if: inputs.android_only == true || needs.changes.outputs.scope != 'none'
     concurrency:
       # A desktop-only push must not cancel a pending Android update, or vice versa.
       # Quick pushes must also leave the scheduled full OpenWrt build running.
-      group: nightly-${{ github.ref }}-${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}-${{ needs.changes.outputs.openwrt_full }}
+      group: nightly-${{ github.ref }}-${{ inputs.macos_only && 'macos' || (inputs.android_only && 'android' || needs.changes.outputs.scope) }}-${{ needs.changes.outputs.openwrt_full }}
       cancel-in-progress: true
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: ${{ inputs.macos_only && 'pr' || 'nightly' }}
-      scope: ${{ inputs.macos_only && 'macos' || needs.changes.outputs.scope }}
+      scope: ${{ inputs.macos_only && 'macos' || (inputs.android_only && 'android' || needs.changes.outputs.scope) }}
       build_date: ${{ needs.changes.outputs.build_date }}
       openwrt_full: ${{ needs.changes.outputs.openwrt_full == 'true' }}
     secrets: inherit
 
   web:
     needs: changes
-    if: ${{ !inputs.macos_only && contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope) }}
+    if: ${{ !inputs.macos_only && !inputs.android_only && contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope) }}
     concurrency:
       group: nightly-web-${{ github.ref }}-${{ needs.changes.outputs.openwrt_full }}
       cancel-in-progress: true
@@ -130,8 +134,9 @@ jobs:
     if: >-
       !cancelled() && needs.packages.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.web.result) &&
-      !inputs.macos_only && github.repository == 'YumeYucca/YumeBox' &&
-      contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev"]'), github.ref)
+      !inputs.macos_only &&
+      contains(fromJSON('["YumeYucca/YumeBox","Skydomainedge/YumeBox"]'), github.repository) &&
+      contains(fromJSON('["refs/heads/Moe","refs/heads/Yume","refs/heads/Dev","refs/heads/ci-Build"]'), github.ref)
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     outputs:
@@ -143,8 +148,10 @@ jobs:
       queue: max
     env:
       YUME_VERSION: ${{ needs.packages.outputs.version }}
-      BUILD_SCOPE: ${{ needs.changes.outputs.scope }}
+      BUILD_SCOPE: ${{ inputs.android_only && 'android' || needs.changes.outputs.scope }}
       OPENWRT_FULL: ${{ needs.changes.outputs.openwrt_full }}
+      NIGHTLY_TAG: ${{ github.repository == 'YumeYucca/YumeBox' && 'pre-release' || (vars.FORK_NIGHTLY_TAG || 'fork-nightly') }}
+      NIGHTLY_ALLOW_PARTIAL: ${{ github.repository != 'YumeYucca/YumeBox' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -159,19 +166,20 @@ jobs:
         run: |
           python3 scripts/release/assets.py release
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
-      - name: Roll selected platforms into the shared Nightly pre-release
+      - name: Roll selected platforms into the Nightly pre-release (isolated tag on fork)
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          DOWNLOAD_CATALOG_PATH: download-catalog.json
+          DOWNLOAD_CATALOG_PATH: ${{ github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != '' && 'download-catalog.json' || '' }}
         run: python3 scripts/release/nightly.py
       - uses: ./.github/actions/publish-download-catalog
-        if: vars.DOWNLOAD_CATALOG_REPO != ''
+        if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != ''
         with:
           repository: ${{ vars.DOWNLOAD_CATALOG_REPO }}
           deploy-key: ${{ secrets.DOWNLOAD_CATALOG_DEPLOY_KEY }}
           manifest: download-catalog.json
       - name: Verify public catalog and remove superseded downloads
+        if: github.repository == 'YumeYucca/YumeBox' && vars.DOWNLOAD_CATALOG_REPO != ''
         env:
           GH_TOKEN: ${{ github.token }}
           DOWNLOAD_CATALOG_PATH: download-catalog.json
@@ -180,6 +188,7 @@ jobs:
   openwrt-feed:
     needs: [changes, release]
     if: >-
+      github.repository == 'YumeYucca/YumeBox' &&
       github.ref == 'refs/heads/Moe' && vars.PUBLISH_OPENWRT_NIGHTLY == 'true' &&
       contains(fromJSON('["all","desktop","pages"]'), needs.changes.outputs.scope)
     permissions:
@@ -190,7 +199,7 @@ jobs:
 
   telegram:
     needs: [packages, release, bot-api]
-    if: needs.release.outputs.notify_scope != ''
+    if: github.repository == 'YumeYucca/YumeBox' && needs.release.outputs.notify_scope != ''
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:
       version: ${{ needs.packages.outputs.version }}

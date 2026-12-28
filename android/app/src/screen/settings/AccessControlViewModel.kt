@@ -155,7 +155,7 @@ class AccessControlViewModel(
                         Triple(state.apps, state.initialSelectedPackages, state.listCriteria)
                     }
                     .distinctUntilChanged(),
-                settings.runMode.state.map { it == RunMode.Tun }.distinctUntilChanged(),
+                settings.runMode.state.map { it.supportsCrossUserAccessControl }.distinctUntilChanged(),
             ) { (apps, initialSelectedPackages, criteria), includeCrossUserApps ->
                 FilterInput(
                     apps = apps,
@@ -215,7 +215,7 @@ class AccessControlViewModel(
         }
         viewModelScope.launch {
             settings.runMode.state.drop(1).collect { mode ->
-                if (mode == RunMode.Tun && !loadedWithRoot) {
+                if (mode.supportsCrossUserAccessControl && !loadedWithRoot) {
                     loadApps()
                 }
             }
@@ -320,7 +320,7 @@ class AccessControlViewModel(
         val selfPackageName = context.packageName
         val currentUserId = currentAndroidUserId()
 
-        val shouldQueryRoot = settings.runMode.value == RunMode.Tun || rootPackageShell.hasCachedRootAccess()
+        val shouldQueryRoot = settings.runMode.value.supportsCrossUserAccessControl || rootPackageShell.hasCachedRootAccess()
         var rootPackageKeys = if (shouldQueryRoot) rootPackageShell.queryInstalledPackageKeys() else null
         if (rootPackageKeys != null) {
             loadedWithRoot = true
@@ -693,7 +693,7 @@ class AccessControlViewModel(
 
     fun importPackages(text: String): Int {
         val currentUserId = currentAndroidUserId()
-        val includeCrossUserApps = settings.runMode.value == RunMode.Tun
+        val includeCrossUserApps = settings.runMode.value.supportsCrossUserAccessControl
         val packages = text.lines().mapNotNull { parseUserPackageSpec(it, currentUserId)?.key }.toSet()
         val allowedPackages =
             _uiState.value.apps
@@ -720,3 +720,6 @@ class AccessControlViewModel(
         controller.applyPackages(_uiState.value.selectedPackages)
     }
 }
+
+private val RunMode.supportsCrossUserAccessControl: Boolean
+    get() = this == RunMode.Tun || this == RunMode.Ebpf

@@ -38,6 +38,7 @@ fun <T> PreferenceEnumItem(
     label: (T) -> String,
     modifier: Modifier = Modifier,
     summary: String? = null,
+    enabled: Boolean = true,
 ) {
     GlassDropdownPreference(
         title = title,
@@ -45,6 +46,7 @@ fun <T> PreferenceEnumItem(
         summary = summary,
         options = values.map { GlassDropdownOption(it, label(it)) },
         selected = currentValue,
+        enabled = enabled,
         onSelected = onValueChange,
     )
 }

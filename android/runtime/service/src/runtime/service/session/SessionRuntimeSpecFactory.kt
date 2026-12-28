@@ -23,6 +23,9 @@ package com.github.yumeyucca.yumebox.runtime.service.session
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import com.github.yumeyucca.yumebox.core.model.EbpfConfig
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
+import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.core.util.ANDROID_PER_USER_UID_RANGE
 import com.github.yumeyucca.yumebox.core.util.parseUserPackageSpec
@@ -52,7 +55,8 @@ class SessionRuntimeSpecFactory(
     private val context: Context = context.appContextOrSelf
     private val compiledConfigPipeline = CompiledConfigPipeline(this.context)
 
-    fun createActiveSpec(): RuntimeSpec = createSpec(requireActiveProfile())
+    fun createActiveSpec(mode: RunMode = networkSettings.runMode.value): RuntimeSpec =
+        createSpec(requireActiveProfile(), mode = mode)
 
     /** Inspect the same document as launch, without touching the live scripts' logs. */
     internal suspend fun compileForDisplay(uuid: UUID): ProfileRuntimeConfig =
@@ -60,7 +64,7 @@ class SessionRuntimeSpecFactory(
             val profile = importedDao.queryByUUID(uuid) ?: error("Profile not found: $uuid")
             val scratchDir = Files.createTempDirectory(context.cacheDir.toPath(), "runtime-config-").toFile()
             try {
-                val spec = createSpec(profile, scratchDir)
+                val spec = createSpec(profile, mode = networkSettings.runMode.value, scratchDir = scratchDir)
                 ProfileRuntimeConfig(spec.profileUuid, compiledConfigPipeline.compile(spec).finalYaml, isPreview = true)
             } finally {
                 scratchDir.deleteRecursively()
@@ -69,20 +73,71 @@ class SessionRuntimeSpecFactory(
 
     private fun createSpec(
         profile: Imported,
+        mode: RunMode = networkSettings.runMode.value,
         scratchDir: File? = null,
     ): RuntimeSpec {
         val passthrough = networkSettings.disableAllOverride.value
         val profileDir = context.importedDir.resolve(profile.uuid.toString())
-        val overrideSpecs =
+        val userOverrides =
             if (passthrough) emptyList()
             else compiledConfigPipeline.resolveOverrideSpecs(profile.uuid.toString(), scratchDir)
+        val builtInEbpf =
+            if (mode == RunMode.Ebpf && !passthrough) {
+                listOf(
+                    EbpfOverride.materialize(
+                        config = buildEbpfConfig(),
+                        outputDir = scratchDir ?: profileDir,
+                        providerRootDir = profileDir,
+                    )
+                )
+            } else {
+                if (scratchDir == null) {
+                    profileDir.resolve(EbpfOverride.FILE_NAME).delete()
+                }
+                emptyList()
+            }
         return RuntimeSpec(
             profileUuid = profile.uuid.toString(),
             profileName = profile.name,
             profileDir = profileDir.absolutePath,
             ageSecretKey = profile.ageSecretKey?.trim()?.takeIf { it.isNotEmpty() },
-            overrideSpecs = overrideSpecs,
+            // Built-in eBPF listener goes first so user overrides targeting `ebpf-in` win cleanly once deduplicated.
+            overrideSpecs = builtInEbpf + userOverrides,
             passthrough = passthrough,
+        )
+    }
+
+    private fun buildEbpfConfig(): EbpfConfig {
+        val access = resolveTunAccessControl()
+        val dnsMode = networkSettings.ebpfDnsMode.value
+        // Under ALLOW_SPECIFIC (whitelist) + respect_policy, Android's system DNS resolver `netd` (UID 0) would be
+        // bypassed unless explicitly included, leaking libc getaddrinfo() queries for whitelisted apps to carrier DNS.
+        // Keep UID 0 included when at least one non-self app is selected, while UID 1052 (dnsmasq tethering) and
+        // UID 2000 (adbd/shell) remain isolated. Empty selection keeps only self UID pinned (fail-closed).
+        val includeUid =
+            if (
+                networkSettings.accessControlMode.value == AccessControlMode.ALLOW_SPECIFIC &&
+                    dnsMode == EbpfDnsMode.RespectPolicy &&
+                    access.includeUid.any { it != context.applicationInfo.uid }
+            ) {
+                (listOf(EbpfConfig.UID_NETD_ROOT) + access.includeUid).distinct().sorted()
+            } else {
+                access.includeUid
+            }
+        return EbpfConfig(
+            enableShared = networkSettings.ebpfEnableShared.value,
+            sharedInterfaces = networkSettings.ebpfSharedInterfaces.value,
+            sharedExcludeSourceCidr = networkSettings.ebpfSharedExcludeSourceCidr.value,
+            sharedExcludeMacAddress = networkSettings.ebpfSharedExcludeMacAddress.value,
+            dnsMode = dnsMode,
+            enableIpv6 = networkSettings.ebpfEnableIpv6.value,
+            bypassPrivateAddress = networkSettings.ebpfBypassPrivateAddress.value,
+            bypassCn = networkSettings.ebpfBypassCn.value,
+            isolateTetheringDns = networkSettings.ebpfIsolateTetheringDns.value,
+            isolateAdb = networkSettings.ebpfIsolateAdb.value,
+            includeUid = includeUid,
+            excludeUid = access.excludeUid,
+            includeAndroidUser = access.includeAndroidUser,
         )
     }
 

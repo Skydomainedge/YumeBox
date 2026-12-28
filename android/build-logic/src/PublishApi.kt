@@ -37,7 +37,7 @@ fun publishApi(root: File, options: Map<String, String>, remote: Boolean) {
     val staging = root.resolve("build/api-publication").apply { mkdirs() }
     val launcher =
         if (System.getProperty("os.name").startsWith("Windows"))
-            listOf("cmd.exe", "/d", "/c", root.resolve("gradlew.bat").path)
+            listOf("cmd.exe", "/d", "/c", "gradlew.bat")
         else listOf("sh", root.resolve("gradlew").path)
     val command =
         launcher +

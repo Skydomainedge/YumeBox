@@ -1,17 +1,20 @@
 name: Release
 
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
     inputs:
       channel:
-        description: Preview the stable inventory or publish Latest
+        description: Preview the stable inventory or publish Latest from Moe
         type: choice
-        options: [plan, stable]
+        options: [plan, stable, stable-android]
         default: plan
         required: true
 
 concurrency:
-  group: ${{ inputs.channel == 'plan' && 'release-plan' || 'stable-release' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.channel == 'plan' && 'release-plan' || 'stable-release' }}
   cancel-in-progress: false
 
 permissions:
@@ -19,8 +22,35 @@ permissions:
   packages: read
 
 jobs:
+  guard-main:
+    name: Guard Main Branch (Moe only)
+    if: github.event_name == 'push' || inputs.channel != 'plan'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Enforce that Stable Release comes exclusively from main branch Moe
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/Moe" ]]; then
+              echo "::error::Stable Release may only be dispatched from main branch Moe (got $GITHUB_REF). Merge ci-Build into Moe manually first."
+              exit 1
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
+            git fetch origin Moe
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/Moe; then
+              echo "::error::Release tag $GITHUB_REF_NAME ($GITHUB_SHA) is not on main branch Moe."
+              exit 1
+            fi
+            python3 scripts/version.py --ci --channel stable --tag "$GITHUB_REF_NAME"
+          fi
+
   plan:
-    if: inputs.channel == 'plan'
+    if: github.event_name == 'workflow_dispatch' && inputs.channel == 'plan'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -36,20 +66,25 @@ jobs:
             python3 scripts/release/plan.py --stdin >> "$GITHUB_STEP_SUMMARY"
 
   bot-api:
-    if: inputs.channel == 'stable'
+    needs: guard-main
+    if: >-
+      github.repository == 'YumeYucca/YumeBox' &&
+      (github.event_name == 'push' || inputs.channel == 'stable')
     uses: ./.github/workflows/reusable-build-telegram-bot-api.yml
 
   packages:
-    if: inputs.channel == 'stable'
-    name: Package all platforms
+    needs: guard-main
+    if: github.event_name == 'push' || inputs.channel == 'stable' || inputs.channel == 'stable-android'
+    name: Package ${{ inputs.channel == 'stable-android' && 'Android' || 'all platforms' }}
     uses: ./.github/workflows/reusable-package.yml
     with:
       channel: stable
-      scope: all
+      scope: ${{ inputs.channel == 'stable-android' && 'android' || 'all' }}
     secrets: inherit
 
   web:
-    if: inputs.channel == 'stable'
+    needs: guard-main
+    if: github.event_name == 'push' || inputs.channel == 'stable'
     uses: ./.github/workflows/webpage-build.yml
     with:
       channel: stable
@@ -57,6 +92,9 @@ jobs:
 
   release:
     needs: [packages, web]
+    if: >-
+      github.repository == 'YumeYucca/YumeBox' &&
+      !cancelled() && needs.packages.result == 'success' && needs.web.result == 'success'
     permissions:
       contents: write
       attestations: write
@@ -65,6 +103,126 @@ jobs:
     secrets: inherit
     with:
       version: ${{ needs.packages.outputs.version }}
+
+  fork-release:
+    name: Publish Fork Stable Release (Moe)
+    needs: [guard-main, packages, web]
+    if: >-
+      github.repository != 'YumeYucca/YumeBox' &&
+      !cancelled() && needs.packages.result == 'success' &&
+      contains(fromJSON('["success","skipped"]'), needs.web.result)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      YUME_VERSION: ${{ needs.packages.outputs.version }}
+      BUILD_SCOPE: ${{ inputs.channel == 'stable-android' && 'android' || 'all' }}
+      TAG: v${{ fromJSON(needs.packages.outputs.version).name }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: 'YumeBox-*'
+          skip-decompress: true
+          merge-multiple: true
+          path: publish
+      - name: Validate packages, generate manifests and SHA256SUMS
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_SCOPE" == "all" ]]; then
+            python3 scripts/release/assets.py release
+          else
+            python3 - <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts/release')
+          import assets, ci_release_notes
+
+          version = json.loads(os.environ['YUME_VERSION'])
+          publish = Path('publish')
+          apk = assets.apk_name(version)
+          assets.check_files(publish, [apk])
+          commit = os.environ['GITHUB_SHA']
+          notes = ci_release_notes.changelog_notes(Path('CHANGELOG.md')) or ci_release_notes.commit_notes(commit)
+          manifest = {
+              'schemaVersion': 1,
+              'channel': 'stable',
+              'versionName': version['name'],
+              'versionCode': version['code'],
+              'commitSha': commit,
+              'notes': notes,
+              'publishedAt': __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'releaseUrl': f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/v{version['name']}",
+              'packages': [{
+                  'id': 'android-arm64-v8a',
+                  'abi': 'arm64-v8a',
+                  'fileName': apk,
+                  'downloadUrl': f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version['name']}/{apk}",
+                  'size': (publish / apk).stat().st_size,
+                  'sha256': assets.digest(publish / apk),
+              }],
+          }
+          (publish / 'latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
+          assets.checksums(publish, [apk, 'latest.json'], publish / 'SHA256SUMS')
+          PY
+          fi
+      - name: Prepare Fork Release notes
+        run: |
+          set -euo pipefail
+          {
+            echo "## YumeBox ${TAG} (Fork Main Release · Build $(jq -r '.code' <<< "$YUME_VERSION"))"
+            echo ""
+            echo "- Source branch: \`Moe\` @ \`${GITHUB_SHA:0:8}\`"
+            echo "- Scope: \`${BUILD_SCOPE}\`"
+            echo "- Checksums: [SHA256SUMS](https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/SHA256SUMS)"
+            echo ""
+            python3 scripts/release/ci_release_notes.py --mode changelog --tag "$TAG" --sha "$GITHUB_SHA"
+          } > release-notes.md
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: publish/*
+      - name: Publish append-only draft, verify all asset digests, then mark Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Refusing to overwrite existing stable release $TAG. Bump product.properties version first."
+            exit 1
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "YumeBox $TAG" \
+            --notes-file release-notes.md publish/*
+          id=$(gh release view "$TAG" --json databaseId,isDraft,targetCommitish |
+            jq -er --arg sha "$GITHUB_SHA" 'select(.isDraft and .targetCommitish == $sha) | .databaseId')
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" \
+            --jq '.[] | "\(.digest)  \(.name)"' > uploaded.digests
+          python3 - <<'PY'
+          import hashlib, pathlib
+          uploaded = {}
+          for line in pathlib.Path('uploaded.digests').read_text(encoding='utf8').splitlines():
+              if not line.strip():
+                  continue
+              dig, name = line.split('  ', 1)
+              uploaded[name] = dig
+          local = {p.name: 'sha256:' + hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in pathlib.Path('publish').iterdir() if p.is_file()}
+          if uploaded != local:
+              raise SystemExit(f'Uploaded digest mismatch: missing={local.keys()-uploaded.keys()} extra={uploaded.keys()-local.keys()}')
+          print(f'Verified {len(uploaded)} uploaded release assets')
+          PY
+          gh release edit "$TAG" --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" |
+            jq -e --arg tag "$TAG" '.tag_name == $tag and (.draft or .prerelease | not)'
+          base="https://github.com/$GITHUB_REPOSITORY/releases/latest/download"
+          curl -fsSL --retry 5 --retry-all-errors "$base/latest.json" -o live-latest.json
+          cmp -s publish/latest.json live-latest.json
+          printf 'Published and verified Fork Stable Release `%s` (`%s/latest.json`)\n' "$TAG" "$base" >> "$GITHUB_STEP_SUMMARY"
 
   download-catalog:
     needs: release
@@ -88,7 +246,7 @@ jobs:
           manifest: download-catalog/download-catalog.json
 
   distribution:
-    if: inputs.channel == 'stable'
+    if: github.repository == 'YumeYucca/YumeBox' && (github.event_name == 'push' || inputs.channel == 'stable')
     needs: [packages, release]
     uses: ./.github/workflows/reusable-distribution.yml
     with:
@@ -99,8 +257,9 @@ jobs:
     name: Deploy the signed Linux repositories and dashboards
     needs: [packages, release]
     if: >-
-      inputs.channel == 'stable' && vars.PUBLISH_LINUX_REPO == 'true' &&
-      github.repository == 'YumeYucca/YumeBox' && github.ref == 'refs/heads/Moe'
+      github.repository == 'YumeYucca/YumeBox' &&
+      (github.event_name == 'push' || inputs.channel == 'stable') &&
+      vars.PUBLISH_LINUX_REPO == 'true' && github.ref == 'refs/heads/Moe'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -136,7 +295,7 @@ jobs:
           echo "[YumeBox Web]($url)" >> "$GITHUB_STEP_SUMMARY"
 
   telegram:
-    if: inputs.channel == 'stable'
+    if: github.repository == 'YumeYucca/YumeBox' && (github.event_name == 'push' || inputs.channel == 'stable')
     needs: [packages, release, bot-api]
     uses: ./.github/workflows/reusable-notify-telegram.yml
     with:

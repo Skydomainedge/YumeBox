@@ -93,6 +93,10 @@ internal fun RouteContent(
             TunServiceOptionsScreen()
         }
 
+        Route.EbpfServiceOptions -> {
+            EbpfServiceOptionsScreen()
+        }
+
         Route.AccessControl -> {
             AccessControlScreen(navigator)
         }

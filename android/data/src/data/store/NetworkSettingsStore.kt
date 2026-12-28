@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.data.store
 
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.RunMode
 import com.github.yumeyucca.yumebox.core.model.TunConfig
 import com.github.yumeyucca.yumebox.data.model.AccessControlImportStrategy
@@ -47,7 +48,21 @@ data class TunOptionsSnapshot(
     val enableIPv6: Boolean = false,
 )
 
-/** Every network/Tun setting the settings screens need, emitted as one value. */
+/** The native eBPF knobs rendered as one group. Defaults isolate tethering DNS (1052) and ADB (2000). */
+data class EbpfOptionsSnapshot(
+    val bypassCn: Boolean = true,
+    val isolateTetheringDns: Boolean = true,
+    val isolateAdb: Boolean = true,
+    val bypassPrivateAddress: Boolean = true,
+    val enableIpv6: Boolean = true,
+    val dnsMode: EbpfDnsMode = EbpfDnsMode.RespectPolicy,
+    val enableShared: Boolean = false,
+    val sharedInterfaces: List<String> = emptyList(),
+    val sharedExcludeSourceCidr: List<String> = emptyList(),
+    val sharedExcludeMacAddress: List<String> = emptyList(),
+)
+
+/** Every network/Tun/eBPF setting the settings screens need, emitted as one value. */
 data class NetworkSettingsSnapshot(
     val runMode: RunMode = RunMode.VpnService,
     val bypassPrivateNetwork: Boolean = true,
@@ -59,6 +74,7 @@ data class NetworkSettingsSnapshot(
     val controlChannel: ControlChannel = ControlChannel.IpcFirst,
     val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
     val tun: TunOptionsSnapshot = TunOptionsSnapshot(),
+    val ebpf: EbpfOptionsSnapshot = EbpfOptionsSnapshot(),
 )
 
 class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = externalMmkv) {
@@ -90,6 +106,19 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     val tunAutoRedirect by boolFlow(true)
 
     val tunIncludeAndroidUser by intListFlow(emptyList())
+
+    // Native eBPF options — safe Android defaults isolate tethering dnsmasq (UID 1052) and ADB/shell (UID 2000)
+    // under `respect_policy` and keep shared TC off unless explicitly enabled.
+    val ebpfBypassCn by boolFlow(true)
+    val ebpfIsolateTetheringDns by boolFlow(true)
+    val ebpfIsolateAdb by boolFlow(true)
+    val ebpfBypassPrivateAddress by boolFlow(true)
+    val ebpfEnableIpv6 by boolFlow(true)
+    val ebpfDnsMode by enumFlow(EbpfDnsMode.RespectPolicy)
+    val ebpfEnableShared by boolFlow(false)
+    val ebpfSharedInterfaces by stringListFlow(emptyList())
+    val ebpfSharedExcludeSourceCidr by stringListFlow(emptyList())
+    val ebpfSharedExcludeMacAddress by stringListFlow(emptyList())
 
     val accessControlMode by enumFlow(AccessControlMode.ALLOW_ALL)
     val accessControlPackages by stringSetFlow(emptySet())
@@ -136,11 +165,24 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
                     managedTun = managedTun.value,
                     enableIPv6 = enableIPv6.value,
                 ),
+            ebpf =
+                EbpfOptionsSnapshot(
+                    bypassCn = ebpfBypassCn.value,
+                    isolateTetheringDns = ebpfIsolateTetheringDns.value,
+                    isolateAdb = ebpfIsolateAdb.value,
+                    bypassPrivateAddress = ebpfBypassPrivateAddress.value,
+                    enableIpv6 = ebpfEnableIpv6.value,
+                    dnsMode = ebpfDnsMode.value,
+                    enableShared = ebpfEnableShared.value,
+                    sharedInterfaces = ebpfSharedInterfaces.value,
+                    sharedExcludeSourceCidr = ebpfSharedExcludeSourceCidr.value,
+                    sharedExcludeMacAddress = ebpfSharedExcludeMacAddress.value,
+                ),
         )
 
     /**
-     * One reactive view over every network/Tun setting. The screens aggregate this instead of nesting `combine` calls
-     * over individual preferences, so adding a setting cannot silently leave a screen one field behind.
+     * One reactive view over every network/Tun/eBPF setting. The screens aggregate this instead of nesting `combine`
+     * calls over individual preferences, so adding a setting cannot silently leave a screen one field behind.
      */
     fun snapshotFlow(): Flow<NetworkSettingsSnapshot> =
         combine(
@@ -172,7 +214,40 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
             combine(tunAutoRedirect.state, managedTun.state) { autoRedirect, managed ->
                 TunExtra(autoRedirect, managed)
             },
-        ) { base, proxy, tun, extra ->
+            combine(
+                combine(
+                    ebpfBypassCn.state,
+                    ebpfIsolateTetheringDns.state,
+                    ebpfIsolateAdb.state,
+                    ebpfBypassPrivateAddress.state,
+                    ebpfEnableIpv6.state,
+                ) { bypassCn, isolateTetheringDns, isolateAdb, bypassPrivateAddress, enableIpv6 ->
+                    EbpfCoreSnapshot(bypassCn, isolateTetheringDns, isolateAdb, bypassPrivateAddress, enableIpv6)
+                },
+                combine(
+                    ebpfDnsMode.state,
+                    ebpfEnableShared.state,
+                    ebpfSharedInterfaces.state,
+                    ebpfSharedExcludeSourceCidr.state,
+                    ebpfSharedExcludeMacAddress.state,
+                ) { dnsMode, enableShared, sharedInterfaces, excludeCidr, excludeMac ->
+                    EbpfSharedSnapshot(dnsMode, enableShared, sharedInterfaces, excludeCidr, excludeMac)
+                },
+            ) { core, shared ->
+                EbpfOptionsSnapshot(
+                    bypassCn = core.bypassCn,
+                    isolateTetheringDns = core.isolateTetheringDns,
+                    isolateAdb = core.isolateAdb,
+                    bypassPrivateAddress = core.bypassPrivateAddress,
+                    enableIpv6 = core.enableIpv6,
+                    dnsMode = shared.dnsMode,
+                    enableShared = shared.enableShared,
+                    sharedInterfaces = shared.sharedInterfaces,
+                    sharedExcludeSourceCidr = shared.sharedExcludeSourceCidr,
+                    sharedExcludeMacAddress = shared.sharedExcludeMacAddress,
+                )
+            },
+        ) { base, proxy, tun, extra, ebpf ->
             NetworkSettingsSnapshot(
                 runMode = base.runMode,
                 bypassPrivateNetwork = base.bypassPrivateNetwork,
@@ -194,6 +269,7 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
                         managedTun = extra.managedTun,
                         enableIPv6 = base.enableIPv6,
                     ),
+                ebpf = ebpf,
             )
         }
 
@@ -223,5 +299,21 @@ class NetworkSettingsStore(externalMmkv: MMKV) : MMKVPreference(externalMmkv = e
     private data class TunExtra(
         val autoRedirect: Boolean,
         val managedTun: Boolean,
+    )
+
+    private data class EbpfCoreSnapshot(
+        val bypassCn: Boolean,
+        val isolateTetheringDns: Boolean,
+        val isolateAdb: Boolean,
+        val bypassPrivateAddress: Boolean,
+        val enableIpv6: Boolean,
+    )
+
+    private data class EbpfSharedSnapshot(
+        val dnsMode: EbpfDnsMode,
+        val enableShared: Boolean,
+        val sharedInterfaces: List<String>,
+        val sharedExcludeSourceCidr: List<String>,
+        val sharedExcludeMacAddress: List<String>,
     )
 }

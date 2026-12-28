@@ -76,7 +76,7 @@ class RootRuntime(
                 }
             }
             startupTaskCoordinator.awaitWarmup()
-            val spec = withContext(Dispatchers.IO) { specFactory.createActiveSpec() }
+            val spec = withContext(Dispatchers.IO) { specFactory.createActiveSpec(mode) }
             log.i(
                 RuntimeLog.Type.Launcher,
                 "profile=${spec.profileName} overrides=${spec.overrideSpecs.size}",

@@ -104,6 +104,16 @@ internal class BackupStoreAdapter(
                     tunStrictRoute = networkSettings.tunStrictRoute.value,
                     tunAutoRedirect = networkSettings.tunAutoRedirect.value,
                     tunIncludeAndroidUser = networkSettings.tunIncludeAndroidUser.value,
+                    ebpfBypassCn = networkSettings.ebpfBypassCn.value,
+                    ebpfIsolateTetheringDns = networkSettings.ebpfIsolateTetheringDns.value,
+                    ebpfIsolateAdb = networkSettings.ebpfIsolateAdb.value,
+                    ebpfBypassPrivateAddress = networkSettings.ebpfBypassPrivateAddress.value,
+                    ebpfEnableIpv6 = networkSettings.ebpfEnableIpv6.value,
+                    ebpfDnsMode = networkSettings.ebpfDnsMode.value,
+                    ebpfEnableShared = networkSettings.ebpfEnableShared.value,
+                    ebpfSharedInterfaces = networkSettings.ebpfSharedInterfaces.value,
+                    ebpfSharedExcludeSourceCidr = networkSettings.ebpfSharedExcludeSourceCidr.value,
+                    ebpfSharedExcludeMacAddress = networkSettings.ebpfSharedExcludeMacAddress.value,
                     accessControlMode = networkSettings.accessControlMode.value,
                     accessControlPackages = networkSettings.accessControlPackages.value,
                     accessControlSelectedFirst = networkSettings.accessControlSelectedFirst.value,
@@ -248,6 +258,16 @@ internal class BackupStoreAdapter(
             networkSettings.tunStrictRoute,
             networkSettings.tunAutoRedirect,
             networkSettings.tunIncludeAndroidUser,
+            networkSettings.ebpfBypassCn,
+            networkSettings.ebpfIsolateTetheringDns,
+            networkSettings.ebpfIsolateAdb,
+            networkSettings.ebpfBypassPrivateAddress,
+            networkSettings.ebpfEnableIpv6,
+            networkSettings.ebpfDnsMode,
+            networkSettings.ebpfEnableShared,
+            networkSettings.ebpfSharedInterfaces,
+            networkSettings.ebpfSharedExcludeSourceCidr,
+            networkSettings.ebpfSharedExcludeMacAddress,
             networkSettings.accessControlMode,
             networkSettings.accessControlPackages,
             networkSettings.accessControlSelectedFirst,
@@ -353,6 +373,16 @@ internal class BackupStoreAdapter(
         networkSettings.tunStrictRoute.set(value.tunStrictRoute)
         networkSettings.tunAutoRedirect.set(value.tunAutoRedirect)
         networkSettings.tunIncludeAndroidUser.set(value.tunIncludeAndroidUser)
+        networkSettings.ebpfBypassCn.set(value.ebpfBypassCn)
+        networkSettings.ebpfIsolateTetheringDns.set(value.ebpfIsolateTetheringDns)
+        networkSettings.ebpfIsolateAdb.set(value.ebpfIsolateAdb)
+        networkSettings.ebpfBypassPrivateAddress.set(value.ebpfBypassPrivateAddress)
+        networkSettings.ebpfEnableIpv6.set(value.ebpfEnableIpv6)
+        networkSettings.ebpfDnsMode.set(value.ebpfDnsMode)
+        networkSettings.ebpfEnableShared.set(value.ebpfEnableShared)
+        networkSettings.ebpfSharedInterfaces.set(value.ebpfSharedInterfaces)
+        networkSettings.ebpfSharedExcludeSourceCidr.set(value.ebpfSharedExcludeSourceCidr)
+        networkSettings.ebpfSharedExcludeMacAddress.set(value.ebpfSharedExcludeMacAddress)
         networkSettings.accessControlMode.set(value.accessControlMode)
         networkSettings.accessControlPackages.set(value.accessControlPackages)
         networkSettings.accessControlSelectedFirst.set(value.accessControlSelectedFirst)
@@ -428,6 +458,21 @@ internal fun mergeBackupPayload(local: BackupPayload, backup: BackupPayload): Ba
                     mergeLocalFirst(
                         local.networkSettings.tunIncludeAndroidUser,
                         backup.networkSettings.tunIncludeAndroidUser,
+                    ),
+                ebpfSharedInterfaces =
+                    mergeLocalFirst(
+                        local.networkSettings.ebpfSharedInterfaces,
+                        backup.networkSettings.ebpfSharedInterfaces,
+                    ),
+                ebpfSharedExcludeSourceCidr =
+                    mergeLocalFirst(
+                        local.networkSettings.ebpfSharedExcludeSourceCidr,
+                        backup.networkSettings.ebpfSharedExcludeSourceCidr,
+                    ),
+                ebpfSharedExcludeMacAddress =
+                    mergeLocalFirst(
+                        local.networkSettings.ebpfSharedExcludeMacAddress,
+                        backup.networkSettings.ebpfSharedExcludeMacAddress,
                     ),
                 accessControlPackages =
                     local.networkSettings.accessControlPackages + backup.networkSettings.accessControlPackages,

@@ -66,6 +66,8 @@ sealed interface Route {
 
     data object TunServiceOptions : Route
 
+    data object EbpfServiceOptions : Route
+
     data object AccessControl : Route {
         override val screenName: String = "access"
     }

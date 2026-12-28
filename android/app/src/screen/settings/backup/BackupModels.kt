@@ -21,6 +21,7 @@
 package com.github.yumeyucca.yumebox.screen.settings.backup
 
 import com.github.yumeyucca.yumebox.core.model.ControlChannel
+import com.github.yumeyucca.yumebox.core.model.EbpfDnsMode
 import com.github.yumeyucca.yumebox.core.model.MoeSidebarStyle
 import com.github.yumeyucca.yumebox.core.model.RemoteBackend
 import com.github.yumeyucca.yumebox.core.model.RemoteProtocol
@@ -126,6 +127,16 @@ data class NetworkSettingsBackup(
     val tunStrictRoute: Boolean = false,
     val tunAutoRedirect: Boolean = true,
     val tunIncludeAndroidUser: List<Int> = emptyList(),
+    val ebpfBypassCn: Boolean = true,
+    val ebpfIsolateTetheringDns: Boolean = true,
+    val ebpfIsolateAdb: Boolean = true,
+    val ebpfBypassPrivateAddress: Boolean = true,
+    val ebpfEnableIpv6: Boolean = true,
+    val ebpfDnsMode: EbpfDnsMode = EbpfDnsMode.RespectPolicy,
+    val ebpfEnableShared: Boolean = false,
+    val ebpfSharedInterfaces: List<String> = emptyList(),
+    val ebpfSharedExcludeSourceCidr: List<String> = emptyList(),
+    val ebpfSharedExcludeMacAddress: List<String> = emptyList(),
     val accessControlMode: AccessControlMode = AccessControlMode.ALLOW_ALL,
     val accessControlPackages: Set<String> = emptySet(),
     val accessControlSelectedFirst: Boolean = true,

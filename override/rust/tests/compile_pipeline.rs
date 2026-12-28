@@ -169,6 +169,10 @@ fn ebpf_cn_override_preserves_profile_providers_and_listeners() {
         &path,
         r#"
 mode: rule
+tun:
+  enable: true
+  stack: gvisor
+  auto-route: true
 listeners:
   - name: existing-in
     type: mixed
@@ -188,6 +192,8 @@ rule-providers:
     std::fs::write(
         &override_path,
         r#"
+tun-merge:
+  enable: false
 listeners+:
   - name: ebpf-in
     type: ebpf
@@ -234,6 +240,9 @@ rule-providers-merge:
     assert_eq!(ebpf_listener["local"]["bypass-private-address"], true);
     assert_eq!(ebpf_listener["local"]["exclude-uid"], serde_json::json!([1052, 2000]));
     assert!(ebpf_listener.get("shared").is_none());
+    assert_eq!(root["tun"]["enable"], false);
+    assert_eq!(root["tun"]["stack"], "gvisor");
+    assert_eq!(root["tun"]["auto-route"], true);
     assert_eq!(
         root["rules"][0],
         JsonValue::String("RULE-SET,hijacking,REJECT,no-resolve".to_string())

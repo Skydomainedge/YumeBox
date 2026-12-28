@@ -40,6 +40,8 @@ import java.io.File
  *   `bypass-rule-set` and the `CN-IP` rule provider.
  * - Emits `shared:` ONLY when `enableShared == true` (`mode: hybrid`), because `mihomo-ebpf`'s `validateSharedOptions`
  *   rejects any `shared.*` keys when `mode: local`.
+ * - Merges `tun.enable: false` (`tun-merge`) so unified profiles carrying `tun.enable: true` do not fail
+ *   `RootRuntime.validateRootMode` or mihomo's `validateTrafficMode` when launched in `RunMode.Ebpf`.
  */
 object EbpfOverride {
     const val FILE_NAME = "__ebpf_cn_override__.yaml"
@@ -125,7 +127,11 @@ object EbpfOverride {
             listener["shared"] = shared
         }
 
-        val override = linkedMapOf<String, Any?>("listeners+" to listOf(listener))
+        val override =
+            linkedMapOf<String, Any?>(
+                "tun-merge" to linkedMapOf<String, Any?>("enable" to false),
+                "listeners+" to listOf(listener),
+            )
 
         if (config.bypassCn) {
             override["rule-providers-merge"] =

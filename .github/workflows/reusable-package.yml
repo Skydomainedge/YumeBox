@@ -52,8 +52,12 @@ jobs:
           python3 scripts/release/plan.py >> "$GITHUB_STEP_SUMMARY"
           tag=$(jq -r '"v" + .name' <<< "$YUME_VERSION")
           if git show-ref --verify --quiet "refs/tags/$tag"; then
-            echo "::error::Tag $tag already exists. Choose a new version."
-            exit 1
+            if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/tags/$tag" && "$GITHUB_REPOSITORY" != "YumeYucca/YumeBox" ]]; then
+              echo "Tag push $tag detected on fork; publish step will refuse overwriting an existing GitHub Release."
+            else
+              echo "::error::Tag $tag already exists. Choose a new version."
+              exit 1
+            fi
           fi
       - name: Check desktop signing policy
         if: inputs.channel == 'stable'

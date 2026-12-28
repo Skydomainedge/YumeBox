@@ -1,0 +1,68 @@
+name: Fork Upstream Sync (YumeYucca/YumeBox -> ci-Build)
+
+# Periodically (or manually) syncs upstream `YumeYucca/YumeBox:Moe` into `sync/upstream-moe`.
+# Pushing `sync/upstream-moe` triggers `Fork ci-Build Automation`, which verifies & auto-merges
+# into `ci-Build` and updates the manual-merge PR `ci-Build -> Moe`. Main branch `Moe` is never
+# pushed or merged automatically.
+
+on:
+  schedule:
+    - cron: '0 17 * * *' # 01:00 Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: Upstream branch to sync from YumeYucca/YumeBox
+        type: string
+        default: Moe
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: fork-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository != 'YumeYucca/YumeBox'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ci-Build
+          fetch-depth: 0
+      - name: Fetch upstream Moe and prepare sync/upstream-moe
+        env:
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'Moe' }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/YumeYucca/YumeBox.git
+          git fetch --no-tags upstream "$UPSTREAM_REF"
+
+          behind=$(git rev-list --count "HEAD..upstream/$UPSTREAM_REF")
+          if [[ "$behind" -eq 0 ]]; then
+            echo "ci-Build is already up to date with YumeYucca/YumeBox:$UPSTREAM_REF." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git checkout -B sync/upstream-moe HEAD
+          if git merge --no-edit "upstream/$UPSTREAM_REF"; then
+            git push --force-with-lease origin sync/upstream-moe
+            echo "Pushed clean merge of $behind upstream commit(s) to sync/upstream-moe; ci-Build automation will verify and integrate." >> "$GITHUB_STEP_SUMMARY"
+          else
+            conflicts=$(git diff --name-only --diff-filter=U)
+            git merge --abort
+            {
+              echo "### Upstream sync conflict detected ($behind commit(s) behind YumeYucca/YumeBox:$UPSTREAM_REF)"
+              echo "Manual conflict resolution required on \`ci-Build\`:"
+              echo '```'
+              echo "$conflicts"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Merge conflict while syncing upstream/$UPSTREAM_REF into ci-Build; resolve manually."
+          fi

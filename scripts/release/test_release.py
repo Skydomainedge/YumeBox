@@ -662,6 +662,93 @@ class RollingNightlyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'corrupt'):
             self.roll(32, 'all')
 
+    def test_fork_nightly_isolation_and_partial_roll(self):
+        self.release = None
+        self.files = {}
+        self.tag = ''
+        touched_paths = []
+
+        def fork_api(path, method='GET', **fields):
+            touched_paths.append((method, path))
+            if path == 'releases' and method == 'POST':
+                self.release = dict(id=7, **fields)
+                return self.release.copy()
+            if path.startswith('releases/assets/'):
+                name = path.split('/')[-1]
+                if method == 'DELETE':
+                    del self.files[name]
+                else:
+                    self.assertNotIn(fields['name'], self.files)
+                    self.files[fields['name']] = self.files.pop(name)
+                return None
+            if path == 'releases/7':
+                if method == 'PATCH':
+                    self.release.update(fields)
+                return self.release.copy()
+            if path == 'git/ref/tags/fork-nightly':
+                return {'object': {'sha': self.tag}}
+            if path == 'git/refs/tags/fork-nightly':
+                self.tag = fields['sha']
+                return None
+            self.fail(f'Unexpected API call: {method} {path}')
+
+        def roll_fork(count, scope):
+            commit = f'{count:08x}' + '0' * 32
+            v = ci_version('nightly', count, commit, build_date=NIGHTLY_DATE)
+            with tempfile.TemporaryDirectory() as tmp, patch.dict(
+                os.environ,
+                GITHUB_RUN_ID=str(count),
+                GITHUB_STEP_SUMMARY=os.devnull,
+                GITHUB_REPOSITORY='Skydomainedge/YumeBox',
+                NIGHTLY_TAG='fork-nightly',
+            ):
+                folder = Path(tmp)
+                names = release_files(v, scope, openwrt_full=False)
+                for name in names:
+                    if name != 'latest.json':
+                        (folder / name).write_bytes(name.encode())
+                if 'latest.json' in names:
+                    manifest = android_manifest(folder, v, scope, 'Skydomainedge/YumeBox', commit, '')
+                    (folder / 'latest.json').write_text(json.dumps(manifest), encoding='utf8')
+                checksums(folder, names, folder / 'SHA256SUMS')
+                return nightly.publish(
+                    folder, v, scope, commit, 'Skydomainedge/YumeBox',
+                    openwrt_full=False, allow_partial=True,
+                )
+
+        with (patch.object(nightly, 'find_release', lambda: self.release.copy() if self.release else None),
+              patch.object(nightly, 'api', fork_api),
+              patch.dict(os.environ, NIGHTLY_TAG='fork-nightly', GITHUB_REPOSITORY='Skydomainedge/YumeBox')):
+            # 1. Android-only initial fork publish succeeds with marker & isolated tag
+            self.assertEqual(roll_fork(1, 'android'), 'android')
+            self.assertEqual(self.release['tag_name'], 'fork-nightly')
+            self.assertEqual(self.release['name'], 'YumeBox Fork Nightly')
+            self.assertFalse(self.release['draft'])
+            self.assertTrue(self.release['prerelease'])
+            visible, _ = self.release['body'].split(nightly.MARKER)
+            self.assertNotIn('yumebox.yumeyuka.moe/en/download', visible)
+            self.assertNotIn('project-preview.webp', visible)
+            self.assertIn('https://github.com/Skydomainedge/YumeBox/releases/tag/fork-nightly', visible)
+            manifest = json.loads(self.files['latest.json'])
+            self.assertEqual(manifest['releaseUrl'], 'https://github.com/Skydomainedge/YumeBox/releases/tag/fork-nightly')
+            self.assertIn('/releases/download/fork-nightly/', manifest['packages'][0]['downloadUrl'])
+            self.assertFalse(any('pre-release' in path for _, path in touched_paths))
+
+            # 2. Subsequent full build seamlessly upgrades the same fork-nightly release
+            self.assertEqual(roll_fork(2, 'all'), 'all')
+            self.assertTrue(nightly.ready_for_increment())
+            builds = nightly.managed_builds(self.release)
+            self.assertIn('previous_android', builds)
+
+            # 3. Subsequent Android-only roll updates Android while keeping desktop & pages intact
+            desktop_files = set(builds['desktop']['files'])
+            self.assertEqual(roll_fork(3, 'android'), 'android')
+            self.assertTrue(desktop_files <= self.files.keys())
+
+            # 4. Upstream catalog polling is explicitly refused for isolated fork tags
+            with self.assertRaisesRegex(ValueError, 'isolated fork tag'):
+                nightly.wait_for_catalog({})
+
 
 if __name__ == '__main__':
     unittest.main()

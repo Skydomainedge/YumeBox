@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   dependencies:
+    if: github.repository == 'YumeYucca/YumeBox' || vars.ENABLE_DEPENDENCY_REVIEW == 'true'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7.0.1
